@@ -35,11 +35,13 @@ message(STATUS "Boost version: ${Boost_VERSION}")
 include_directories(include)
 
 # TODO(!): Update name and srcs
-# add_library(example_lib src/example_lib.cc)
+add_library(server src/server.cc)
+add_library(session src/session.cc)
+
 
 # TODO(!): Update executable name, srcs, and deps
-add_executable(server src/server_main.cc)
-target_link_libraries(server Boost::system)
+add_executable(echo_server src/server_main.cc)
+target_link_libraries(echo_server server session Boost::system)
 
 # TODO(!): Update test executable name, srcs, and deps
 # add_executable(example_lib_test tests/example_lib_test.cc)
