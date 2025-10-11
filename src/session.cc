@@ -5,8 +5,7 @@ using boost::asio::ip::tcp;
 
 session::session(boost::asio::io_service& io_service)
   : socket_(io_service)
-{
-}
+{}
 
 tcp::socket& session::socket() 
 {
