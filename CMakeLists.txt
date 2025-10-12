@@ -38,19 +38,22 @@ include_directories(include)
 add_library(server src/server.cc)
 add_library(session src/session.cc)
 add_library(request_processor src/request_processor.cc)
+add_library(config_parser src/config_parser.cc)
 
 
 # TODO(!): Update executable name, srcs, and deps
-add_executable(echo_server src/server_main.cc)
-target_link_libraries(echo_server server session request_processor Boost::system)
+add_executable(webserver src/server_main.cc)
+target_link_libraries(webserver server session config_parser request_processor Boost::system)
 
 # TODO(!): Update test executable name, srcs, and deps
+add_executable(config_parser_test tests/config_parser_test.cc)
+target_link_libraries(config_parser_test config_parser gtest_main)
 add_executable(request_processor_test tests/request_processor_test.cc)
 target_link_libraries(request_processor_test request_processor gtest_main)
 
 # TODO(!): Update with test binary
-# gtest_discover_tests(example_lib_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(request_processor_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+gtest_discover_tests(config_parser_test WORKING_DIRECTORY ${CMcdAKE_CURRENT_SOURCE_DIR}/tests)
 
 # TODO(!): Update with target/test targets
 # include(cmake/CodeCoverageReportConfig.cmake)

@@ -1,0 +1,8 @@
+server {
+  listen   80;
+  server_name foo.com;
+  path {}
+  location / {
+            root /home/ubuntu/sites/foo/;
+            index index.html;
+  }}

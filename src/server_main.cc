@@ -13,6 +13,7 @@
 #include <boost/asio.hpp>
 
 #include "server.h"
+#include "config_parser.h"
 
 using boost::asio::ip::tcp;
 
@@ -26,10 +27,20 @@ int main(int argc, char* argv[])
       return 1;
     }
 
+    NginxConfigParser config_parser;
+    NginxConfig config;
+    config_parser.Parse(argv[1], &config);
+
+    int port = config.GetPort();
+    if (port == -1) {
+      std::cerr << "Invalid port" << std::endl;
+      return 1;
+    }
+
     boost::asio::io_service io_service;
 
     using namespace std; // For atoi.
-    std::cout << "Starting server on port " << argv[1] << std::endl;
+    std::cout << "Starting server on port " << port << std::endl;
     server s(io_service, atoi(argv[1]));
 
     io_service.run();

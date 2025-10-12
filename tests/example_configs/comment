@@ -1,0 +1,12 @@
+# comment 1
+#comment 2
+
+server {
+  listen   80;
+  #comment 3
+  server_name foo.com; # comment 4
+  root /home/ubuntu/sites/foo/;
+}
+
+#comment 5
+### comment 6 ###
