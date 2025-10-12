@@ -2,6 +2,7 @@
 #define SESSION_H
 
 #include <boost/asio.hpp>
+#include <string>
 
 using boost::asio::ip::tcp;
 
@@ -13,6 +14,8 @@ public:
   void start();
 
 private:
+  std::string request_buffer_;
+  std::string response_;
   void handle_read(const boost::system::error_code& error,
       size_t bytes_transferred);
 
