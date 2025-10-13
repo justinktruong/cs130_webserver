@@ -11,42 +11,56 @@
 #include <cstdlib>
 #include <iostream>
 #include <boost/asio.hpp>
+#include <fstream>
+#include <string>
 
 #include "server.h"
 #include "config_parser.h"
 
 using boost::asio::ip::tcp;
 
-int main(int argc, char* argv[]) 
+int main(int argc, char *argv[])
 {
-  try 
+  try
   {
-    if (argc != 2) 
+    if (argc != 2)
     {
-      std::cerr << "Usage: async_tcp_echo_server <port>\n";
+      std::cerr << "Usage: async_tcp_echo_server <config_file>\n";
       return 1;
     }
 
-    NginxConfigParser config_parser;
-    NginxConfig config;
-    config_parser.Parse(argv[1], &config);
+    std::ifstream config(argv[1]);
+    if (!config)
+    {
+      std::cerr << "Could not open config file: " << argv[1] << "\n";
+      return 1;
+    }
 
-    int port = config.GetPort();
-    if (port == -1) {
-      std::cerr << "Invalid port" << std::endl;
+    int port = 0;
+    std::string line;
+    while (std::getline(config, line))
+    {
+      if (line.find("port=") == 0)
+      {
+        port = std::stoi(line.substr(5));
+        break;
+      }
+    }
+    if (port == 0)
+    {
+      std::cerr << "Port not specified in config file.\n";
       return 1;
     }
 
     boost::asio::io_service io_service;
-
-    using namespace std; // For atoi.
     std::cout << "Starting server on port " << port << std::endl;
-    server s(io_service, atoi(argv[1]));
+    server s(io_service, port);
 
     io_service.run();
   }
 
-  catch (std::exception& e) {
+  catch (std::exception &e)
+  {
     std::cerr << "Exception: " << e.what() << "\n";
   }
 

@@ -55,6 +55,13 @@ target_link_libraries(request_processor_test request_processor gtest_main)
 gtest_discover_tests(request_processor_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(config_parser_test WORKING_DIRECTORY ${CMcdAKE_CURRENT_SOURCE_DIR}/tests)
 
+# Configure server.conf
+set(PORT 80)
+configure_file(
+  ${CMAKE_SOURCE_DIR}/config/server.conf.in
+  ${CMAKE_BINARY_DIR}/server.conf
+  @ONLY
+)
 # TODO(!): Update with target/test targets
 # include(cmake/CodeCoverageReportConfig.cmake)
 # generate_coverage_report(TARGETS example_server example_lib TESTS example_lib_test)
