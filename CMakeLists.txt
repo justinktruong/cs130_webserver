@@ -53,7 +53,7 @@ target_link_libraries(request_processor_test request_processor gtest_main)
 
 # TODO(!): Update with test binary
 gtest_discover_tests(request_processor_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
-gtest_discover_tests(config_parser_test WORKING_DIRECTORY ${CMcdAKE_CURRENT_SOURCE_DIR}/tests)
+gtest_discover_tests(config_parser_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 
 # Configure server.conf
 set(PORT 80)
