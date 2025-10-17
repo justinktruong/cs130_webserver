@@ -19,36 +19,25 @@
 
 using boost::asio::ip::tcp;
 
-int main(int argc, char *argv[])
+int main(int argc, char* argv[]) 
 {
-  try
+  try 
   {
-    if (argc != 2)
+    if (argc != 2) 
     {
-      std::cerr << "Usage: async_tcp_echo_server <config_file>\n";
+      std::cerr << "Usage: async_tcp_echo_server <port>\n";
       return 1;
     }
 
-    std::ifstream config(argv[1]);
-    if (!config)
-    {
-      std::cerr << "Could not open config file: " << argv[1] << "\n";
-      return 1;
-    }
+    // Parses config file
+    NginxConfigParser config_parser;
+    NginxConfig config;
+    config_parser.Parse(argv[1], &config);
 
-    int port = 0;
-    std::string line;
-    while (std::getline(config, line))
-    {
-      if (line.find("port=") == 0)
-      {
-        port = std::stoi(line.substr(5));
-        break;
-      }
-    }
-    if (port == 0)
-    {
-      std::cerr << "Port not specified in config file.\n";
+    // Grabs port number for config file
+    int port = config.GetPort();
+    if (port == -1) {
+      std::cerr << "Invalid port" << std::endl;
       return 1;
     }
 
@@ -58,7 +47,7 @@ int main(int argc, char *argv[])
 
     io_service.run();
   }
-
+  
   catch (std::exception &e)
   {
     std::cerr << "Exception: " << e.what() << "\n";

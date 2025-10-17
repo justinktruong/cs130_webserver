@@ -259,15 +259,14 @@ bool NginxConfigParser::Parse(const char* file_name, NginxConfig* config) {
   return return_value;
 }
 
-
 int NginxConfig::GetPort() const {
   for (const auto& statement : statements_) {
     // Check if the statement is a port
     NginxConfig* child_block = statement->child_block_.get();
     if (child_block == nullptr) {
-      if (statement->tokens_.size() > 1 && statement->tokens_[0] == "port") {
+      if (statement->tokens_.size() > 1 && (statement->tokens_[0] == "port" || statement->tokens_[0] == "listen")) {  // Look for statements that start with port or listen and has at least 2 tokens
         try {
-          return std::stoi(statement->tokens_[1]);
+          return std::stoi(statement->tokens_[1]);  // Look at second token for port number
         } catch (const std::exception&) {
           std::cerr << "Invalid port: " << statement->tokens_[1] << std::endl;
           return -1;

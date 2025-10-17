@@ -1,1 +1,3 @@
-port=@PORT@
+server {
+    port 80;
+}
