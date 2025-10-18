@@ -62,6 +62,7 @@ configure_file(
   ${CMAKE_BINARY_DIR}/server.conf
   @ONLY
 )
+
 # TODO(!): Update with target/test targets
-# include(cmake/CodeCoverageReportConfig.cmake)
-# generate_coverage_report(TARGETS example_server example_lib TESTS example_lib_test)
+include(cmake/CodeCoverageReportConfig.cmake)
+generate_coverage_report(TARGETS webserver config_parser request_processor TESTS config_parser_test request_processor_test)

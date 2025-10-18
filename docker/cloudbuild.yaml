@@ -23,4 +23,12 @@ steps:
     '-t', 'gcr.io/$PROJECT_ID/minion:latest',
     '.'
   ]
-images: ['gcr.io/$PROJECT_ID/minion:base', 'gcr.io/$PROJECT_ID/minion:latest']
+- name: 'gcr.io/cloud-builders/docker'
+  args: [
+    'build',
+    '-f', 'docker/coverage.Dockerfile',
+    '-t', 'gcr.io/$PROJECT_ID/minion:coverage',
+    '.'
+  ]
+images: ['gcr.io/$PROJECT_ID/minion:base', 'gcr.io/$PROJECT_ID/minion:latest', 'gcr.io/$PROJECT_ID/minion:coverage']
+
