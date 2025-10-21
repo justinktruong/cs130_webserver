@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# Exit on any error
+set -e
+
+# Determine build dir (cover both normal and coverage builds)
+BUILD_DIR="build"
+if [ -d "build_coverage" ]; then
+    BUILD_DIR="build_coverage"
+fi
+
+SERVER="./${BUILD_DIR}/bin/webserver"
+if [ ! -x "${SERVER}" ]; then
+    echo "Error: ${SERVER} not found or not executable"
+    exit 1
+fi
+
+# Create a temporary config file
+TMP_CONFIG=$(mktemp)
+echo "port 8888;" > "$TMP_CONFIG"
+
+# Function to cleanup on exit
+cleanup() {
+    echo "Cleaning up..."
+    kill $SERVER_PID 2>/dev/null || true
+    rm "$TMP_CONFIG"
+}
+
+# Set trap to ensure cleanup happens on exit (success or failure)
+trap cleanup EXIT
+
+# Start the server in the background using the temp config
+"${SERVER}" "$TMP_CONFIG" &
+SERVER_PID=$!
+
+# Give the server a moment to start
+sleep 1
+
+# Test if the server is running and responding
+echo "Running integration test on port 8888"
+RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8888/)
+
+if [ "$RESPONSE" -eq 200 ]; then
+    echo "Basic GET request: PASSED"
+else
+    echo "Basic GET request: FAILED"
+    echo "Response code: $RESPONSE"
+    exit 1
+fi
+
+echo "Integration test finished successfully"
