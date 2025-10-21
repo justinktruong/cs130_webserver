@@ -78,4 +78,4 @@ configure_file(
 
 # TODO(!): Update with target/test targets
 include(cmake/CodeCoverageReportConfig.cmake)
-generate_coverage_report(TARGETS webserver config_parser request_processor server session TESTS config_parser_test request_processor_test server_test session_test)
+generate_coverage_report(TARGETS webserver config_parser request_processor server session TESTS config_parser_test request_processor_test server_test session_test integration_test)
