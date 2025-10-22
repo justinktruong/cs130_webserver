@@ -4,6 +4,16 @@
 #include <thread>
 #include <chrono>
 
+// Subclass to access private methods for testing
+class TestableServer : public server {
+public:
+    using server::server; // inherit constructor
+
+    // Expose private methods
+    using server::start_accept;
+    using server::handle_accept;
+};
+
 class ServerTest : public ::testing::Test {
 protected:
     boost::asio::io_service io_service;
@@ -117,5 +127,70 @@ TEST_F(ServerTest, MinimumNonPrivilegedPort) {
 TEST_F(ServerTest, MaximumValidPort) {
     ASSERT_NO_THROW({
         server test_server(io_service, 65535);
+    });
+}
+
+//additional tests
+
+// Test start_accept can be called manually
+TEST_F(ServerTest, StartAcceptCanBeCalled) {
+    TestableServer test_server(io_service, 8090);
+    ASSERT_NO_THROW({
+        test_server.start_accept();
+    });
+}
+
+// Test handle_accept normal flow (no error)
+TEST_F(ServerTest, HandleAcceptNoError) {
+    TestableServer test_server(io_service, 8091);
+    session* s = new session(io_service);
+    boost::system::error_code no_error; // default constructed is success
+    ASSERT_NO_THROW({
+        test_server.handle_accept(s, no_error);
+    });
+}
+
+// Test handle_accept error flow (deletes session)
+TEST_F(ServerTest, HandleAcceptWithError) {
+    TestableServer test_server(io_service, 8092);
+    session* s = new session(io_service);
+    boost::system::error_code error = boost::asio::error::connection_aborted;
+    // Should delete session without throwing
+    ASSERT_NO_THROW({
+        test_server.handle_accept(s, error);
+    });
+}
+
+// Test multiple sequential accept calls
+TEST_F(ServerTest, SequentialAcceptCalls) {
+    TestableServer test_server(io_service, 8093);
+    ASSERT_NO_THROW({
+        for (int i = 0; i < 5; ++i) {
+            test_server.start_accept();
+        }
+    });
+}
+
+// Test server can handle io_service.run with async accepts (basic coverage)
+TEST_F(ServerTest, AsyncAcceptSimulation) {
+    TestableServer test_server(io_service, 8094);
+
+    // Run io_service briefly in a thread
+    std::thread t([this]() {
+        io_service.run_for(std::chrono::milliseconds(100));
+    });
+    t.join();
+
+    SUCCEED(); // no crash means success
+}
+
+// Test multiple servers coexist and call start_accept
+TEST_F(ServerTest, MultipleServersCallStartAccept) {
+    TestableServer s1(io_service, 8095);
+    TestableServer s2(io_service, 8096);
+
+    ASSERT_NO_THROW({
+        s1.start_accept();
+        s2.start_accept();
     });
 }

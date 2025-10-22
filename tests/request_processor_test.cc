@@ -51,3 +51,63 @@ TEST(ProcessRequestDataTest, EmptyInitialBufferWithDelimiter) {
     EXPECT_EQ(result.updated_buffer, std::string(new_data, bytes_transferred));
     EXPECT_NE(result.response.find(result.updated_buffer), std::string::npos);
 }
+
+//additional tests
+
+// Delimiter split across current buffer and new data
+TEST(ProcessRequestDataTest, DelimiterSplitAcrossBuffers) {
+    std::string initial_buffer = "GET / HTTP/1.1\r\nHost: example.com\r";
+    const char* new_data = "\n\r\n";
+    size_t bytes_transferred = strlen(new_data);
+
+    ReadResult result = process_request_data(initial_buffer, new_data, bytes_transferred);
+
+    EXPECT_TRUE(result.request_complete);
+
+    std::string expected_buffer = initial_buffer + std::string(new_data, bytes_transferred);
+    EXPECT_EQ(result.updated_buffer, expected_buffer);
+    EXPECT_NE(result.response.find("Content-Length: " + std::to_string(expected_buffer.size())), std::string::npos);
+    EXPECT_NE(result.response.find(expected_buffer), std::string::npos);
+}
+
+// Multiple delimiters (simulate multiple requests concatenated)
+TEST(ProcessRequestDataTest, MultipleRequestsInBuffer) {
+    std::string initial_buffer = "GET /1 HTTP/1.1\r\n\r\nGET /2 HTTP/1.1\r\n\r\n";
+    const char* new_data = "";
+    size_t bytes_transferred = 0;
+
+    ReadResult result = process_request_data(initial_buffer, new_data, bytes_transferred);
+
+    EXPECT_TRUE(result.request_complete);
+    EXPECT_EQ(result.updated_buffer, initial_buffer);
+    EXPECT_NE(result.response.find("GET /1 HTTP/1.1"), std::string::npos);
+    EXPECT_NE(result.response.find("GET /2 HTTP/1.1"), std::string::npos);
+}
+
+// Very large buffer
+TEST(ProcessRequestDataTest, LargeBuffer) {
+    std::string initial_buffer(10000, 'A'); // 10k 'A's
+    const char* new_data = "\r\n\r\n";
+    size_t bytes_transferred = 4;
+
+    ReadResult result = process_request_data(initial_buffer, new_data, bytes_transferred);
+
+    EXPECT_TRUE(result.request_complete);
+    std::string expected_buffer = initial_buffer + std::string(new_data, bytes_transferred);
+    EXPECT_EQ(result.updated_buffer, expected_buffer);
+    EXPECT_NE(result.response.find("Content-Length: " + std::to_string(expected_buffer.size())), std::string::npos);
+    EXPECT_NE(result.response.find(expected_buffer), std::string::npos);
+}
+
+// Single character delimiter spread over multiple calls
+TEST(ProcessRequestDataTest, DelimiterOneCharAtATime) {
+    std::string buffer;
+    const char* chunks[] = {"\r", "\n", "\r", "\n"};
+    ReadResult result;
+    for (const auto& chunk : chunks) {
+        result = process_request_data(buffer, chunk, 1);
+        buffer = result.updated_buffer;
+    }
+    EXPECT_TRUE(result.request_complete);
+    EXPECT_NE(result.response.find("\r\n\r\n"), std::string::npos);
+}

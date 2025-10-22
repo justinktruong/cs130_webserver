@@ -129,3 +129,86 @@ TEST_F(NginxConfigParserFixture, NoPort) {
   int port = out_config.GetPort();
   EXPECT_EQ(port, -1);
 }
+
+TEST_F(NginxConfigParserFixture, SimpleStatement) {
+    std::istringstream ss("listen 8080;");
+    bool success = parser.Parse(&ss, &out_config);
+    EXPECT_TRUE(success);
+    ASSERT_EQ(out_config.statements_.size(), 1);
+    EXPECT_EQ(out_config.statements_[0]->tokens_[0], "listen");
+    EXPECT_EQ(out_config.statements_[0]->tokens_[1], "8080");
+}
+
+TEST_F(NginxConfigParserFixture, IgnoresComments) {
+    std::istringstream ss("# this is a comment\nlisten 8080;");
+    bool success = parser.Parse(&ss, &out_config);
+    EXPECT_TRUE(success);
+    ASSERT_EQ(out_config.statements_.size(), 1);
+    EXPECT_EQ(out_config.statements_[0]->tokens_[0], "listen");
+}
+
+TEST_F(NginxConfigParserFixture, EmptyConfig) {
+    std::istringstream ss("");
+    bool success = parser.Parse(&ss, &out_config);
+    EXPECT_TRUE(success);
+    EXPECT_EQ(out_config.statements_.size(), 0);
+}
+
+TEST_F(NginxConfigParserFixture, NestedBlocks) {
+    std::istringstream ss("server { listen 8080; location / { root /var/www; } }");
+    bool success = parser.Parse(&ss, &out_config);
+    EXPECT_TRUE(success);
+    ASSERT_EQ(out_config.statements_.size(), 1);
+    NginxConfig* child = out_config.statements_[0]->child_block_.get();
+    ASSERT_NE(child, nullptr);
+    EXPECT_EQ(child->statements_.size(), 2); // listen + location
+}
+
+
+TEST_F(NginxConfigParserFixture, EmptyBlock) {
+    std::istringstream ss("server { }");
+    bool success = parser.Parse(&ss, &out_config);
+    EXPECT_TRUE(success);
+    ASSERT_EQ(out_config.statements_.size(), 1);
+    EXPECT_NE(out_config.statements_[0]->child_block_, nullptr);
+    EXPECT_EQ(out_config.statements_[0]->child_block_->statements_.size(), 0);
+}
+
+//error cases
+TEST_F(NginxConfigParserFixture, MissingSemicolon) {
+    std::istringstream ss("listen 8080");
+    bool success = parser.Parse(&ss, &out_config);
+    EXPECT_FALSE(success);
+}
+
+TEST_F(NginxConfigParserFixture, BadSingleQuote) {
+    std::istringstream ss("root '/var/www;");
+    bool success = parser.Parse(&ss, &out_config);
+    EXPECT_FALSE(success);
+}
+
+TEST_F(NginxConfigParserFixture, BadDoubleQuote) {
+    std::istringstream ss("root \"/var/www;");
+    bool success = parser.Parse(&ss, &out_config);
+    EXPECT_FALSE(success);
+}
+
+
+// Port detection
+TEST_F(NginxConfigParserFixture, GetPortTopLevel) {
+    std::istringstream ss("listen 8080;");
+    parser.Parse(&ss, &out_config);
+    EXPECT_EQ(out_config.GetPort(), 8080);
+}
+
+TEST_F(NginxConfigParserFixture, GetPortNested) {
+    std::istringstream ss("server { listen 9090; }");
+    parser.Parse(&ss, &out_config);
+    EXPECT_EQ(out_config.GetPort(), 9090);
+}
+
+TEST_F(NginxConfigParserFixture, NoPortReturnsMinusOne) {
+    std::istringstream ss("server { root /var/www; }");
+    parser.Parse(&ss, &out_config);
+    EXPECT_EQ(out_config.GetPort(), -1);
+}
