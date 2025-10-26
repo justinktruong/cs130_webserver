@@ -14,8 +14,12 @@
 #include <stack>
 #include <string>
 #include <vector>
+#include <map>
 
 #include "config_parser.h"
+
+using HandlerConfiguration = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerConfiguration>;
 
 
 NginxConfigParser::NginxConfigParser() {};
@@ -286,4 +290,85 @@ int NginxConfig::GetPort() const {
     }
   }
   return -1;
+}
+
+// Function builds a routing table for the Dispatcher to utilize
+// Take a config file and creates a map of URL location and it's other parameters
+// e.g. {{"/echo", {{"handler", "EchoHandler"}}}
+//        {"/static", {{"handler", "StaticHandler"}
+//                     {"root", "/foo/bar"}}}}
+//      };
+// I used ChatGPT to help determine the best way to store the routing table
+RoutingTable NginxConfig::buildRoutingTable() const {
+  RoutingTable routing_table;
+  for (const auto& statement : statements_) {
+    if (statement->tokens_.size() == 2 && statement->tokens_[0] == "location") { 
+      std::string url = NormalizePrefix(statement->tokens_[1]);
+
+      // Check if there are duplicate serverlets 
+      if (routing_table.find(url) != routing_table.end()) {
+        throw std::runtime_error("Duplicate location: " + url);
+      }
+
+      // Gets the configuration/parameters of the handler
+      std::map<std::string, std::string> handler_config;
+      // Checks if the configuration has a childblock (required because handler is defined inside)
+      if (statement->child_block_ != nullptr) {
+        handler_config = statement->child_block_->getHandlerConfigurations();
+      }
+      else {
+        throw std::runtime_error("No handler configurations found for location: " + url);
+      }
+
+      routing_table[url] = handler_config;
+    }
+
+    // If there's a child block, use recursion to build a map of the inner block
+    if (statement->child_block_ != nullptr) {
+      RoutingTable child_table = statement->child_block_->buildRoutingTable();
+      routing_table.insert(child_table.begin(), child_table.end());
+    }
+  }
+  return routing_table;
+}
+
+
+std::string NginxConfig::NormalizePrefix(std::string prefix) {
+  // Adds '/' to the start of URL if missing
+  if (!prefix.empty() && prefix[0] != '/') {
+    prefix.insert(prefix.begin(), '/');
+  }
+  // Remove extra '/' at the end of URL
+  while (prefix.size() > 1 && prefix.back() == '/') {
+    prefix.pop_back();
+  }
+  return prefix;
+}
+
+
+// For now, I am assuming inside location nest, configuration is only pair of two values and has no child block inside
+HandlerConfiguration NginxConfig::getHandlerConfigurations() const {
+  HandlerConfiguration handler_config;
+  for (const auto& statement : statements_) {
+    if (statement->tokens_.size() == 2) {  
+      const std::string& key = statement->tokens_[0];
+      const std::string& val = statement->tokens_[1];
+      handler_config[key] = val;
+    }
+    else {
+      throw std::runtime_error("Invalid location configuration" + statement->tokens_[0]);
+    }
+  }
+
+  // Check if the child block is an empty bracket
+  if (handler_config.empty()) {
+    throw std::runtime_error("No handler configurations found");
+  }
+
+  // Check if the child block specifies the handler type
+  if (!handler_config.count("handler")) {
+    throw std::runtime_error("No handler type specified");
+  }
+
+  return handler_config;
 }

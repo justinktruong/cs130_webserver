@@ -1,0 +1,7 @@
+server {
+    port 80;
+
+    location echo { 
+        handler EchoHandler;
+    }
+}

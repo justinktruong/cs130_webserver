@@ -1,3 +1,17 @@
 server {
     port 80;
+
+    location /echo { 
+        handler EchoHandler;
+    }
+
+    location /static {
+        handler StaticHandler;
+        root ../files/;
+    }
+
+    location /static1 {
+        handler StaticHandler;
+        root ../files1/;
+    }
 }

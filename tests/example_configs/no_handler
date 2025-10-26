@@ -1,0 +1,11 @@
+server {
+    port 80;
+
+    location /static {
+        root ../files/;
+    }
+
+    location /static1 {
+        root ../files1/;
+    }
+}

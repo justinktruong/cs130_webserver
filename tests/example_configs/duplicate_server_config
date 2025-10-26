@@ -1,0 +1,18 @@
+server {
+    port 80;
+
+    location /static {
+        handler StaticHandler;
+        root ../foo/;
+    }
+
+    location /static {
+        handler StaticHandler;
+        root ../files/;
+    }
+
+    location /static1 {
+        handler StaticHandler;
+        root ../files1/;
+    }
+}

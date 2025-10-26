@@ -4,8 +4,12 @@
 #include <memory>
 #include <string>
 #include <vector>
+#include <map>
 
 class NginxConfig;
+
+using HandlerConfiguration = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerConfiguration>;
 
 // The parsed representation of a single config statement.
 class NginxConfigStatement {
@@ -17,10 +21,14 @@ class NginxConfigStatement {
 
 // The parsed representation of the entire config.
 class NginxConfig {
- public:
+public:
   std::string ToString(int depth = 0);
   std::vector<std::shared_ptr<NginxConfigStatement>> statements_;
   int GetPort() const;
+  RoutingTable buildRoutingTable() const;
+private:
+  HandlerConfiguration getHandlerConfigurations() const;
+  static std::string NormalizePrefix(std::string prefix); 
 };
 
 // The driver that parses a config file and generates an NginxConfig.

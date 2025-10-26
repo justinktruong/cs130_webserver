@@ -1,6 +1,9 @@
 #include "gtest/gtest.h"
 #include "config_parser.h"
 
+using HandlerConfiguration = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerConfiguration>;
+
 class NginxConfigParserFixture : public ::testing::Test {
   /* Text fixture provides a parser and an output config object
   so each test can does not need to redefine them */
@@ -526,4 +529,81 @@ TEST_F(NginxConfigParserFixture, BackslashInDoubleQuotes) {
     std::istringstream ss("text \"path\\\\file\" ;");
     bool success = parser.Parse(&ss, &out_config);
     EXPECT_TRUE(success);
+}
+
+
+// Tests for building Dispatch routing table
+// Testing if routing table is built correct
+TEST_F(NginxConfigParserFixture, CorrectRoutingTable) {
+    bool success = parser.Parse("example_configs/server_config", &out_config);
+    EXPECT_TRUE(success);
+
+    RoutingTable routing_table = out_config.buildRoutingTable();
+    RoutingTable epected_table = {
+        {"/echo", {{"handler", "EchoHandler"}}},
+        { "/static", {{"handler", "StaticHandler"},
+                        {"root", "../files/"}}},
+        { "/static1", {{"handler", "StaticHandler"},
+                        {"root", "../files1/"}}}};
+    EXPECT_EQ(routing_table, epected_table);
+}
+
+// Testing if routing table is built correct when config file has trailing '/'
+TEST_F(NginxConfigParserFixture, TrailingRoutingTable) {
+    bool success = parser.Parse("example_configs/trailing_server_config", &out_config);
+    EXPECT_TRUE(success);
+
+    RoutingTable routing_table = out_config.buildRoutingTable();
+    RoutingTable epected_table = {{"/echo", {{"handler", "EchoHandler"}}}};
+    EXPECT_EQ(routing_table, epected_table);
+}
+
+// Testing if routing table is adds slash to location if missing
+TEST_F(NginxConfigParserFixture, AddsSlash) {
+    bool success = parser.Parse("example_configs/adds_slash", &out_config);
+    EXPECT_TRUE(success);
+
+    RoutingTable routing_table = out_config.buildRoutingTable();
+    RoutingTable epected_table = {{"/echo", {{"handler", "EchoHandler"}}}};
+    EXPECT_EQ(routing_table, epected_table);
+}
+
+// Tests if it throws an error when there are no configuration block for url location
+TEST_F(NginxConfigParserFixture, NoLocationConfig) {
+    bool success = parser.Parse("example_configs/no_location_config", &out_config);
+    EXPECT_TRUE(success);
+
+    EXPECT_THROW(out_config.buildRoutingTable(), std::runtime_error);
+}
+
+// Tests if it throws an error when there are duplicate url location in config
+TEST_F(NginxConfigParserFixture, DuplicateLocation) {
+    bool success = parser.Parse("example_configs/duplicate_server_config", &out_config);
+    EXPECT_TRUE(success);
+
+    EXPECT_THROW(out_config.buildRoutingTable(), std::runtime_error);
+}
+
+// Tests if it throws an error when there are no handler specified for a url
+TEST_F(NginxConfigParserFixture, NoHandler) {
+    bool success = parser.Parse("example_configs/no_handler", &out_config);
+    EXPECT_TRUE(success);
+
+    EXPECT_THROW(out_config.buildRoutingTable(), std::runtime_error);
+}
+
+// Tests if it throws an error when there are url location is empty
+TEST_F(NginxConfigParserFixture, EmptyLocation) {
+    bool success = parser.Parse("example_configs/empty_location", &out_config);
+    EXPECT_TRUE(success);
+
+    EXPECT_THROW(out_config.buildRoutingTable(), std::runtime_error);
+}
+
+// Tests if it throws an error when configuration includes more than 3 token
+TEST_F(NginxConfigParserFixture, ThreeTokenLocation) {
+    bool success = parser.Parse("example_configs/three_token_location", &out_config);
+    EXPECT_TRUE(success);
+
+    EXPECT_THROW(out_config.buildRoutingTable(), std::runtime_error);
 }
