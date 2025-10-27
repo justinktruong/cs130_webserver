@@ -63,6 +63,8 @@ add_executable(echo_handler_test tests/echo_handler_test.cc)
 target_link_libraries(echo_handler_test echo_handler gtest_main)
 add_executable(dispatcher_test tests/dispatcher_test.cc)
 target_link_libraries(dispatcher_test dispatcher gtest_main)
+add_executable(static_handler_test tests/static_handler_test.cc)
+target_link_libraries(static_handler_test static_handler gtest_main)
 
 
 # TODO(!): Update with test binary
@@ -72,6 +74,7 @@ gtest_discover_tests(server_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/t
 gtest_discover_tests(session_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(echo_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(dispatcher_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+gtest_discover_tests(static_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 
 add_test(
     NAME integration_test

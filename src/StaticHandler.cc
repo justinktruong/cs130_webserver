@@ -69,20 +69,21 @@ std::string StaticHandler::get_mime_type(const std::string& path) const {
     
     std::string extension = path.substr(last_dot);
     
-    // Convert extension to lowercase for case-insensitive comparison
+    // Convert extension to lowercase for consistent comparison
     std::transform(extension.begin(), extension.end(), extension.begin(), ::tolower);
     
-    // Map common extensions to MIME types
+    // Map to MIME types
     if (extension == ".html") {
         return "text/html";
     } else if (extension == ".txt") {
         return "text/plain";
-    } else if (extension == ".jpg" || extension == ".jpeg") {
+    } else if (extension == ".jpg") {
         return "image/jpeg";
     } else if (extension == ".zip") {
         return "application/zip";
     } else {
-        return "application/octet-stream";
+        //recommended by claude because is the default MIME type
+        return "application/octet-stream"; 
     }
 }
 
