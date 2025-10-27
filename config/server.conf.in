@@ -5,6 +5,10 @@ server {
         handler EchoHandler;
     }
 
+    location / { 
+        handler EchoHandler;
+    }
+
     location /static {
         handler StaticHandler;
         root ../files/;

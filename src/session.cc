@@ -1,6 +1,6 @@
 #include "session.h"
-#include "request_processor.h"
-#include "EchoHandler.h"
+#include "Dispatcher.h"
+#include "RequestHandler.h"
 #include <iostream>
 #include <boost/bind.hpp>
 #include <boost/beast/http.hpp>
@@ -10,8 +10,8 @@ using boost::asio::ip::tcp;
 
 namespace http = boost::beast::http;
 
-session::session(boost::asio::io_service& io_service)
-  : socket_(io_service)
+session::session(boost::asio::io_service& io_service, std::shared_ptr<const Dispatcher> dispatcher)
+  : socket_(io_service), dispatcher_(std::move(dispatcher))
 {}
 
 tcp::socket& session::socket() 
@@ -44,24 +44,20 @@ void session::handle_read(const boost::system::error_code& error, size_t bytes_t
         // Send 400 Bad Request Response on invalid requests
         if (parser_error) {
             std::cerr << "Failed to parse request" << std::endl;
-            response_.version(11);
-            response_.result(http::status::bad_request);
-            response_.set(http::field::content_type, "text/plain");
-            response_.body() = "400 Bad Request\r\n";
-            response_.keep_alive(false); 
-            response_.prepare_payload();
-
-            http::async_write(socket_, response_,
-                boost::bind(&session::handle_write, this,
-                boost::asio::placeholders::error));
+            send_400_bad_request_response();
             return;
         }
 
         if (request_parser.is_done()) {
                 request_ = request_parser.get(); 
-                // TODO for Lauren: After finishing Dispatcher, change logic here to create handler base on request
-                EchoHandler handler;    
-                response_ = handler.handle_request(request_);
+                std::string uri = request_.target();
+                auto handler = dispatcher_->BuildHandler(uri);
+                // If handler is nullptr, then request is not configured in config file 
+                if (!handler) {
+                    send_400_bad_request_response();
+                    return;
+                }
+                response_ = handler->handle_request(request_);
                 http::async_write(socket_, response_,
                     boost::bind(&session::handle_write, this,
                     boost::asio::placeholders::error));
@@ -91,4 +87,17 @@ void session::handle_write(const boost::system::error_code& error)
     {
         delete this;
     }
+}
+
+// Send a 400 bad request response for invalid requests
+void session::send_400_bad_request_response() {
+    response_.version(11);
+    response_.result(http::status::bad_request);
+    response_.set(http::field::content_type, "text/plain");
+    response_.body() = "400 Bad Request\r\n";
+    response_.keep_alive(false); 
+    response_.prepare_payload();
+    http::async_write(socket_, response_,
+                boost::bind(&session::handle_write, this,
+                boost::asio::placeholders::error));
 }

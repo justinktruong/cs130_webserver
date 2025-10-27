@@ -16,7 +16,20 @@ fi
 
 # Create a temporary config file
 TMP_CONFIG=$(mktemp)
-echo "port 8888;" > "$TMP_CONFIG"
+cat > "$TMP_CONFIG" <<'EOF'
+port 8888;
+
+location / {
+    handler EchoHandler;
+}
+
+location /echo {
+    handler EchoHandler;
+}
+
+EOF
+
+echo "Wrote config to $TMP_CONFIG"
 
 # Function to cleanup on exit
 cleanup() {

@@ -1,6 +1,8 @@
 #ifndef SESSION_H
 #define SESSION_H
 
+#include "Dispatcher.h"
+#include "RequestHandler.h"
 #include <boost/asio.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/beast/core.hpp>
@@ -13,7 +15,7 @@ namespace http = boost::beast::http;
 class session
 {
 public:
-  session(boost::asio::io_service& io_service);
+  session(boost::asio::io_service& io_service, std::shared_ptr<const Dispatcher> dispatcher);
   tcp::socket& socket();
   void start();
 
@@ -22,9 +24,6 @@ protected:
   void handle_write(const boost::system::error_code& error);
 
 private:
-  // std::string request_buffer_;
-  // std::string response_;
-
   tcp::socket socket_;
   enum { max_length = 1024 };
   char data_[max_length];
@@ -32,6 +31,8 @@ private:
   boost::beast::flat_buffer buffer_;
   http::request<http::string_body> request_; 
   http::response<http::string_body> response_; 
+  std::shared_ptr<const Dispatcher> dispatcher_;
+  void send_400_bad_request_response();
 };
 
 #endif // SESSION_H  

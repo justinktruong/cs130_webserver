@@ -16,8 +16,12 @@
 
 #include "server.h"
 #include "config_parser.h"
+#include "Dispatcher.h"
 
 using boost::asio::ip::tcp;
+
+using HandlerConfiguration = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerConfiguration>;
 
 int main(int argc, char* argv[]) 
 {
@@ -41,9 +45,12 @@ int main(int argc, char* argv[])
       return 1;
     }
 
+    RoutingTable routing_table = config.buildRoutingTable();
+    auto dispatcher = std::make_shared<Dispatcher>(routing_table);
+
     boost::asio::io_service io_service;
     std::cout << "Starting server on port " << port << std::endl;
-    server s(io_service, port);
+    server s(io_service, port, dispatcher);
 
     io_service.run();
   }
