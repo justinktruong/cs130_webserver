@@ -41,11 +41,12 @@ add_library(request_processor src/request_processor.cc)
 add_library(config_parser src/config_parser.cc)
 add_library(echo_handler src/EchoHandler.cc)
 add_library(dispatcher src/Dispatcher.cc)
+add_library(static_handler src/StaticHandler.cc)
 
 # TODO(!): Update executable name, srcs, and deps
 add_executable(webserver src/server_main.cc)
 target_link_libraries(webserver server session config_parser request_processor dispatcher echo_handler Boost::system)
-target_link_libraries(session dispatcher echo_handler request_processor Boost::system)
+target_link_libraries(session dispatcher echo_handler static_handler request_processor Boost::system)
 target_link_libraries(server dispatcher session Boost::system)
 target_link_libraries(dispatcher echo_handler config_parser Boost::system)
 
@@ -88,5 +89,5 @@ configure_file(
 
 # TODO(!): Update with target/test targets
 include(cmake/CodeCoverageReportConfig.cmake)
-generate_coverage_report(TARGETS webserver config_parser request_processor server session echo_handler dispatcher
-                        TESTS config_parser_test request_processor_test server_test session_test echo_handler_test dispatcher_test)
+generate_coverage_report(TARGETS webserver config_parser request_processor server session echo_handler dispatcher static_handler
+                        TESTS config_parser_test request_processor_test server_test session_test echo_handler_test dispatcher_test static_hander_test)
