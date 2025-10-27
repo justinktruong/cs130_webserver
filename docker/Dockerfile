@@ -20,6 +20,8 @@ FROM ubuntu:noble AS deploy
 COPY --from=builder /usr/src/project/build/bin/webserver .
 COPY --from=builder /usr/src/project/build/server.conf .
 
+ENV LOG_DIR=/tmp/minion_logs
+
 # TODO(!): Expose some port(s)
 EXPOSE 80
 

@@ -11,12 +11,14 @@
 #include <cstdlib>
 #include <iostream>
 #include <boost/asio.hpp>
+#include <boost/log/trivial.hpp>
 #include <fstream>
 #include <string>
 
-#include "server.h"
 #include "config_parser.h"
 #include "Dispatcher.h"
+#include "logger.h"
+#include "server.h"
 
 using boost::asio::ip::tcp;
 
@@ -25,11 +27,12 @@ using RoutingTable = std::map<std::string, HandlerConfiguration>;
 
 int main(int argc, char* argv[]) 
 {
+  init_logging();
   try 
   {
     if (argc != 2) 
     {
-      std::cerr << "Usage: async_tcp_echo_server <port>\n";
+      BOOST_LOG_TRIVIAL(error) << "Usage: async_tcp_echo_server <port>";
       return 1;
     }
 
@@ -41,7 +44,7 @@ int main(int argc, char* argv[])
     // Grabs port number for config file
     int port = config.GetPort();
     if (port == -1) {
-      std::cerr << "Invalid port" << std::endl;
+      BOOST_LOG_TRIVIAL(error) << "Invalid port" << std::endl;
       return 1;
     }
 
@@ -49,7 +52,7 @@ int main(int argc, char* argv[])
     auto dispatcher = std::make_shared<Dispatcher>(routing_table);
 
     boost::asio::io_service io_service;
-    std::cout << "Starting server on port " << port << std::endl;
+    BOOST_LOG_TRIVIAL(info) << "Starting server on port " << port;
     server s(io_service, port, dispatcher);
 
     io_service.run();
@@ -57,8 +60,12 @@ int main(int argc, char* argv[])
   
   catch (std::exception &e)
   {
-    std::cerr << "Exception: " << e.what() << "\n";
+    log_exception(e);
+    BOOST_LOG_TRIVIAL(fatal) << "Server crashed due to fatal exception.";
   }
+  
+  BOOST_LOG_TRIVIAL(info) << "Server shutting down gracefully.";
+  boost::log::core::get()->flush();
 
   return 0;
 }

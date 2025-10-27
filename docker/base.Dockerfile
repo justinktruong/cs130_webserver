@@ -11,6 +11,7 @@ RUN apt-get update && apt-get install -y \
     curl \
     httpie \
     libboost-log-dev \
+    libboost-log1.83-dev \
     libboost-regex-dev \
     libboost-system-dev \
     libgmock-dev \

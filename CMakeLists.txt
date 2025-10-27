@@ -29,7 +29,7 @@ add_subdirectory(/usr/src/googletest googletest)
 # Enable Boost
 # Use static libraries so binaries can be deployed without a full boost install
 set(Boost_USE_STATIC_LIBS ON)
-find_package(Boost 1.50 REQUIRED COMPONENTS system)
+find_package(Boost 1.50 REQUIRED COMPONENTS system log_setup log regex date_time)
 message(STATUS "Boost version: ${Boost_VERSION}")
 
 include_directories(include)
@@ -42,13 +42,18 @@ add_library(config_parser src/config_parser.cc)
 add_library(echo_handler src/EchoHandler.cc)
 add_library(dispatcher src/Dispatcher.cc)
 add_library(static_handler src/StaticHandler.cc)
+add_library(logger src/logger.cc)
 
 # TODO(!): Update executable name, srcs, and deps
 add_executable(webserver src/server_main.cc)
-target_link_libraries(webserver server session config_parser request_processor dispatcher echo_handler Boost::system)
-target_link_libraries(session dispatcher echo_handler static_handler request_processor Boost::system)
-target_link_libraries(server dispatcher session Boost::system)
-target_link_libraries(dispatcher echo_handler config_parser Boost::system)
+target_link_libraries(webserver server session config_parser request_processor dispatcher echo_handler logger
+    Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
+target_link_libraries(session dispatcher echo_handler static_handler request_processor logger
+    Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
+target_link_libraries(server dispatcher session logger
+    Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
+target_link_libraries(dispatcher echo_handler config_parser logger 
+    Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 
 # TODO(!): Update test executable name, srcs, and deps
 add_executable(config_parser_test tests/config_parser_test.cc)
