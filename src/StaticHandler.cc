@@ -1,5 +1,6 @@
 #include "StaticHandler.h"
 #include <boost/beast/http.hpp>
+#include <boost/log/trivial.hpp>
 #include <fstream>
 #include <sstream>
 #include <algorithm>
@@ -18,7 +19,8 @@ StaticHandler::StaticHandler(const std::string& base_path, const std::string& ur
     }
 }
 
-http::response<http::string_body> StaticHandler::handle_request(const http::request<http::string_body>& request) {
+http::response<http::string_body> StaticHandler::handle_request(const http::request<http::string_body> &request)
+{
     http::response<http::string_body> response;
     response.version(request.version());
     response.keep_alive(request.keep_alive());
@@ -48,6 +50,10 @@ http::response<http::string_body> StaticHandler::handle_request(const http::requ
         response.set(http::field::content_type, "text/plain");
         response.body() = "400 Bad Request: Invalid path";
         response.prepare_payload();
+
+        BOOST_LOG_TRIVIAL(warning) << "STATIC_HANDLER: SECURITY ALERT - Invalid path/Directory traversal attempt blocked."
+                                   << " Target: '" << url_path << "'"
+                                   << " -> Status: 400";
         return response;
     }
 
@@ -70,6 +76,10 @@ http::response<http::string_body> StaticHandler::handle_request(const http::requ
         response.set(http::field::content_type, "text/plain");
         response.body() = "404 Not Found";
         response.prepare_payload();
+
+        BOOST_LOG_TRIVIAL(warning) << "STATIC_HANDLER: File Not Found."
+                                   << " Attempted file path: '" << file_path << "'"
+                                   << " -> Status: 404";
         return response;
     }
 
@@ -78,7 +88,12 @@ http::response<http::string_body> StaticHandler::handle_request(const http::requ
     response.set(http::field::content_type, get_mime_type(file_path));
     response.body() = file_content;
     response.prepare_payload();
-    
+
+    BOOST_LOG_TRIVIAL(info) << "STATIC_HANDLER: "
+                            << request.method_string()
+                            << " '" << url_path << "'"
+                            << " -> File: '" << file_path << "'"
+                            << " -> Status: 200";
     return response;
 }
 

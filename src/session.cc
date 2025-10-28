@@ -1,10 +1,12 @@
 #include "session.h"
 #include "Dispatcher.h"
 #include "RequestHandler.h"
+#include "logger.h"
 #include <iostream>
 #include <boost/bind.hpp>
 #include <boost/beast/http.hpp>
 #include <boost/beast/core.hpp>
+#include <boost/date_time/posix_time/posix_time.hpp>
 
 using boost::asio::ip::tcp;
 
@@ -21,10 +23,27 @@ tcp::socket& session::socket()
 
 void session::start() 
 {
-    socket_.async_read_some(boost::asio::buffer(data_, max_length),
-        boost::bind(&session::handle_read, this,
-          boost::asio::placeholders::error,
-          boost::asio::placeholders::bytes_transferred));
+    try
+    {
+        // Get the remote endpoint
+        boost::asio::ip::tcp::endpoint remote_endpoint = socket_.remote_endpoint();
+
+        // Extract the IP address string
+        ip_address_ = remote_endpoint.address().to_string();
+
+        // Log an initial message with the captured IP address
+        BOOST_LOG_TRIVIAL(info) << "New connection established from IP: " << ip_address_;
+
+        socket_.async_read_some(boost::asio::buffer(data_, max_length),
+                                boost::bind(&session::handle_read, this,
+                                            boost::asio::placeholders::error,
+                                            boost::asio::placeholders::bytes_transferred));
+    }
+    catch (const boost::system::system_error &e)
+    {
+        // Handle error if socket is closed before remote_endpoint can be called
+        BOOST_LOG_TRIVIAL(warning) << "Could not get remote endpoint: " << e.what();
+    }
 }
 
 // Used ChatGPT to figure out how to use the Boost.Beast library to parse requests
@@ -43,21 +62,43 @@ void session::handle_read(const boost::system::error_code& error, size_t bytes_t
         
         // Send 400 Bad Request Response on invalid requests
         if (parser_error) {
-            std::cerr << "Failed to parse request" << std::endl;
+            BOOST_LOG_TRIVIAL(error) << "Bad request from " << ip_address_ << ": failed to parse request";
             send_400_bad_request_response();
             return;
         }
 
         if (request_parser.is_done()) {
-                request_ = request_parser.get(); 
-                std::string uri = request_.target();
-                auto handler = dispatcher_->BuildHandler(uri);
-                // If handler is nullptr, then request is not configured in config file 
-                if (!handler) {
-                    send_400_bad_request_response();
-                    return;
-                }
+            // Capture start time immediately after the request is fully parsed, to log latency later
+            boost::posix_time::ptime start_time = boost::posix_time::microsec_clock::local_time();
+            request_ = request_parser.get();
+            // Log the incoming request method and target before dispatch
+            BOOST_LOG_TRIVIAL(info) << "REQUEST: " << request_.method_string()
+                                    << " " << request_.target()
+                                    << " from IP: " << ip_address_;
+            std::string uri = request_.target();
+            auto handler = dispatcher_->BuildHandler(uri);
+            // If handler is nullptr, then request is not configured in config file
+            if (!handler)
+            {
+                // Log the dispatch failure
+                BOOST_LOG_TRIVIAL(warning) << "Dispatch failure: No handler configured for URI '" << uri << "'";
+                send_400_bad_request_response();
+                return;
+            }
                 response_ = handler->handle_request(request_);
+
+                // Calculate duration immediately after the handler returns
+                boost::posix_time::ptime end_time = boost::posix_time::microsec_clock::local_time();
+                boost::posix_time::time_duration duration = end_time - start_time;
+                long latency_ms = duration.total_milliseconds();
+
+                // Log the outgoing response status code
+                BOOST_LOG_TRIVIAL(info) << "RESPONSE: " << request_.method_string()
+                                        << " " << request_.target()
+                                        << " -> Status: " << response_.result_int()
+                                        << " | Latency: " << latency_ms << "ms"
+                                        << " | ReqBodyBytes: " << request_.body().size();
+
                 http::async_write(socket_, response_,
                     boost::bind(&session::handle_write, this,
                     boost::asio::placeholders::error));
@@ -70,6 +111,8 @@ void session::handle_read(const boost::system::error_code& error, size_t bytes_t
         }
     }
     else {
+        // Log connection close/error
+        BOOST_LOG_TRIVIAL(info) << "Connection closed for IP " << ip_address_ << ": " << error.message();
         delete this;
     }
 }
@@ -78,6 +121,9 @@ void session::handle_write(const boost::system::error_code& error)
 {
     if (!error) 
     {
+        // Log successful response transmission
+        BOOST_LOG_TRIVIAL(info) << "Response written successfully to " << ip_address_;
+
         socket_.async_read_some(boost::asio::buffer(data_, max_length),
         boost::bind(&session::handle_read, this,
         boost::asio::placeholders::error,
@@ -85,12 +131,16 @@ void session::handle_write(const boost::system::error_code& error)
     }
     else 
     {
+        // Log write error/connection close
+        BOOST_LOG_TRIVIAL(warning) << "Write error to " << ip_address_ << ": " << error.message();
         delete this;
     }
 }
 
 // Send a 400 bad request response for invalid requests
 void session::send_400_bad_request_response() {
+    BOOST_LOG_TRIVIAL(warning) << "Sending 400 Bad Request to " << ip_address_;
+    
     response_.version(11);
     response_.result(http::status::bad_request);
     response_.set(http::field::content_type, "text/plain");

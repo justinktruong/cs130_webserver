@@ -27,6 +27,8 @@ private:
   tcp::socket socket_;
   enum { max_length = 1024 };
   char data_[max_length];
+  // Store the IP address of the connected client to log with each request
+  std::string ip_address_;
 
   boost::beast::flat_buffer buffer_;
   http::request<http::string_body> request_; 

@@ -1,9 +1,11 @@
 #include "EchoHandler.h"
+#include <boost/log/trivial.hpp>
 #include <boost/beast/http.hpp>
 
 namespace http = boost::beast::http;
 
-http::response<http::string_body> EchoHandler::handle_request(const http::request<http::string_body>& request)  {
+http::response<http::string_body> EchoHandler::handle_request(const http::request<http::string_body> &request)
+{
     http::response<http::string_body> response;
 
     // Set the response's status verion, code, and content type
@@ -31,5 +33,10 @@ http::response<http::string_body> EchoHandler::handle_request(const http::reques
     // Set response's content length
     response.prepare_payload();
 
+        BOOST_LOG_TRIVIAL(info) << "ECHO_HANDLER: "
+                            << request.method_string()
+                            << " '" << request.target() << "'"
+                            << " -> Status: " << response.result_int();
+
     return response;
-}   
+}

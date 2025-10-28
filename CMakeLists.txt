@@ -63,13 +63,13 @@ target_link_libraries(request_processor_test request_processor gtest_main)
 add_executable(server_test tests/server_test.cc)
 target_link_libraries(server_test server gtest_main)
 add_executable(session_test tests/session_test.cc)
-target_link_libraries(session_test session gtest_main)
+target_link_libraries(session_test session gtest_main logger Boost::log_setup Boost::log)
 add_executable(echo_handler_test tests/echo_handler_test.cc)
-target_link_libraries(echo_handler_test echo_handler gtest_main)
+target_link_libraries(echo_handler_test echo_handler gtest_main logger Boost::log_setup Boost::log)
 add_executable(dispatcher_test tests/dispatcher_test.cc)
-target_link_libraries(dispatcher_test dispatcher gtest_main)
+target_link_libraries(dispatcher_test dispatcher gtest_main logger Boost::log_setup Boost::log)
 add_executable(static_handler_test tests/static_handler_test.cc)
-target_link_libraries(static_handler_test static_handler gtest_main)
+target_link_libraries(static_handler_test static_handler gtest_main logger Boost::log_setup Boost::log)
 
 
 # TODO(!): Update with test binary

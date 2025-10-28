@@ -57,7 +57,7 @@ void init_logging()
         keywords::scan_method = logging::sinks::file::scan_matching,
         keywords::rotation_size = 10 * 1024 * 1024,
         keywords::time_based_rotation = logging::sinks::file::rotation_at_time_point(0, 0, 0),
-        keywords::target_file_name = log_dir + "/server_%Y-%m-%d_%H-%M-%S.log.bak",
+        // keywords::target_file_name = log_dir + "/server_%Y-%m-%d_%H-%M-%S.log.bak",
         keywords::auto_flush = true,
         // *** MODIFIED FORMAT TO INCLUDE THREAD ID ***
         keywords::format = (expr::stream

@@ -3,6 +3,7 @@
 
 #include <boost/log/attributes/current_thread_id.hpp>
 #include <boost/log/attributes/named_scope.hpp>
+#include <boost/log/attributes/scoped_attribute.hpp>
 #include <boost/log/attributes/timer.hpp>
 #include <boost/log/core.hpp>
 #include <boost/log/expressions.hpp>

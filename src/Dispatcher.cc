@@ -4,6 +4,7 @@
 #include "StaticHandler.h"
 #include "StaticHandler.h"
 #include <boost/beast/http.hpp>
+#include <boost/log/trivial.hpp>
 #include <map>
 #include <string>
 
@@ -67,12 +68,23 @@ std::unique_ptr<RequestHandler> Dispatcher::BuildHandler(const std::string& requ
     std::string prefix = FindMatchingPrefix(request_target);
     std::string handler_type = GetRequestedParameter(prefix, "handler");
 
+    // --- NEW LOGGING: Log the dispatch decision ---
+    if (handler_type.empty())
+    {
+        BOOST_LOG_TRIVIAL(warning) << "Dispatch failed: No handler found for target: " << request_target;
+    }
+    else
+    {
+        BOOST_LOG_TRIVIAL(info) << "Dispatching request target '" << request_target << "' to Handler: " << handler_type;
+    }
+
     if (handler_type == "EchoHandler") {
         return std::make_unique<EchoHandler>();
     } 
     else if (handler_type == "StaticHandler") {
         std::string root_path = GetRequestedParameter(prefix, "root");
         if (root_path.empty()) {
+            BOOST_LOG_TRIVIAL(error) << "Configuration error: StaticHandler configured without 'root' path for prefix: " << prefix;
             return nullptr;
         }
         return std::make_unique<StaticHandler>(root_path, prefix);
