@@ -16,7 +16,7 @@ public:
         : Dispatcher(std::move(routing_table)) {}
 
     using Dispatcher::FindMatchingPrefix;
-    using Dispatcher::GetHandlerType;
+    using Dispatcher::GetRequestedParameter;
 };
 
 class DispatcherFixture : public ::testing::Test {
@@ -52,7 +52,7 @@ TEST_F(DispatcherFixture, FindBestPrefixForEcho) {
 // Test if Dispatcher can correctly get the correct handler
 TEST_F(DispatcherFixture, FindCorrectHandlerForEcho) {
     TestableDispatcher dispatcher(routing_table);
-    std::string match = dispatcher.GetHandlerType(std::string(request.target()));
+    std::string match = dispatcher.GetRequestedParameter("/echo", "handler");
     EXPECT_EQ(match, "EchoHandler"); 
 }
 
@@ -75,20 +75,20 @@ TEST_F(DispatcherFixture, ReturnNullPtr) {
 // Test if Dispatcher adds missing '/'
 TEST_F(DispatcherFixture, AddsMissingSlash) {
     TestableDispatcher dispatcher(routing_table);
-    std::string match = dispatcher.FindMatchingPrefix(std::string("echo"));
+    std::string match = dispatcher.FindMatchingPrefix("echo");
     EXPECT_EQ(match, "/echo"); 
 }
 
 // Test if Dispatcher removes trailing '/'
 TEST_F(DispatcherFixture, RemoveTrailingSlash) {
     TestableDispatcher dispatcher(routing_table);
-    std::string match = dispatcher.FindMatchingPrefix(std::string("/echo//////"));
+    std::string match = dispatcher.FindMatchingPrefix("/echo//////");
     EXPECT_EQ(match, "/echo"); 
 }
 
-// Test if Dispatcher's GetHandlerType returns "" on invalid requets
+// Test if Dispatcher's GetRequestedParameter returns "" on invalid requets
 TEST_F(DispatcherFixture, SinglePrefix) {
     TestableDispatcher dispatcher(routing_table);
-    std::string match = dispatcher.GetHandlerType(std::string("/test"));
+    std::string match = dispatcher.GetRequestedParameter("/test", "handler");
     EXPECT_EQ(match, ""); 
 }

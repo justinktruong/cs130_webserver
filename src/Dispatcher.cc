@@ -1,6 +1,7 @@
 #include "Dispatcher.h"
 #include "RequestHandler.h"
 #include "EchoHandler.h"
+#include "StaticHandler.h"
 #include <boost/beast/http.hpp>
 #include <map>
 #include <string>
@@ -41,35 +42,40 @@ std::string Dispatcher::FindMatchingPrefix(const std::string& request_target) co
     return best_match;
 }
 
-// GetHandlerType uses the matching prefix to check if there is a matching handler in the routing table
-std::string Dispatcher::GetHandlerType(const std::string& request_target) const {
-    const std::string request = FindMatchingPrefix(request_target);
-    if (request.empty()) { 
+// GetRequestedParameter uses the matching prefix to check if there is a matching handler in the routing table
+std::string Dispatcher::GetRequestedParameter(const std::string& prefix, std::string parameter) const {
+    if (prefix.empty()) { 
         return ""; 
     }
 
-    auto it = routing_table_.find(request);
+    auto it = routing_table_.find(prefix);
     if (it == routing_table_.end()) {   
         return "";
     }
 
     const auto& handler_config = it->second;  
-    auto handler = handler_config.find("handler");
-    if (handler == handler_config.end()) {
+    auto param_type = handler_config.find(parameter);
+    if (param_type == handler_config.end()) {
         return "";
     }
-    return handler->second;
+    return param_type->second;
 }
 
 
 std::unique_ptr<RequestHandler> Dispatcher::BuildHandler(const std::string& request_target) const {
-    std::string handler_type = GetHandlerType(request_target);
+    std::string prefix = FindMatchingPrefix(request_target);
+    std::string handler_type = GetRequestedParameter(prefix, "handler");
+
     if (handler_type == "EchoHandler") {
         return std::make_unique<EchoHandler>();
     } 
-    // For Lauren
-    // Add a check for StaticHandler when implemented
-    // To get the root path, you'll probably need add a function to look for "root" in the route table
+    else if (handler_type == "StaticHandler") {
+        std::string root_path = GetRequestedParameter(prefix, "root");
+        if (root_path.empty()) {
+            return nullptr;
+        }
+        return std::make_unique<StaticHandler>(root_path);
+    }
     else {
         return nullptr;
     }

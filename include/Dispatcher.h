@@ -3,6 +3,7 @@
 
 #include "RequestHandler.h"
 #include "EchoHandler.h"
+#include "StaticHandler.h"
 #include <boost/beast/http.hpp>
 #include <map>
 
@@ -19,7 +20,7 @@ public:
 
 protected:
     std::string FindMatchingPrefix(const std::string& request_target) const;
-    std::string GetHandlerType(const std::string& request_target) const;
+    std::string GetRequestedParameter(const std::string& prefix, std::string parameter) const;
     
 private:
     RoutingTable routing_table_;

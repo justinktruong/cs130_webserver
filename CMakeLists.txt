@@ -52,7 +52,7 @@ target_link_libraries(session dispatcher echo_handler static_handler request_pro
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 target_link_libraries(server dispatcher session logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
-target_link_libraries(dispatcher echo_handler config_parser logger 
+target_link_libraries(dispatcher echo_handler static_handler config_parser logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 
 # TODO(!): Update test executable name, srcs, and deps
