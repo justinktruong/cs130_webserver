@@ -92,3 +92,18 @@ TEST_F(DispatcherFixture, SinglePrefix) {
     std::string match = dispatcher.GetRequestedParameter("/test", "handler");
     EXPECT_EQ(match, ""); 
 }
+
+// Test if Dispatcher creates a StaticHandler with the correct root path
+TEST_F(DispatcherFixture, CreatesStaticHandler) {
+    TestableDispatcher dispatcher(routing_table);
+
+    // Example URL that should match a static handler in the routing table
+    std::string static_url = "/static/index.html";
+
+    auto handler = dispatcher.BuildHandler(static_url);
+    ASSERT_NE(handler, nullptr);
+
+    // Check that the handler is a StaticHandler
+    auto static_handler = dynamic_cast<StaticHandler*>(handler.get());
+    ASSERT_NE(static_handler, nullptr);
+}

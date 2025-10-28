@@ -2,6 +2,7 @@
 #include "RequestHandler.h"
 #include "EchoHandler.h"
 #include "StaticHandler.h"
+#include "StaticHandler.h"
 #include <boost/beast/http.hpp>
 #include <map>
 #include <string>
@@ -74,7 +75,7 @@ std::unique_ptr<RequestHandler> Dispatcher::BuildHandler(const std::string& requ
         if (root_path.empty()) {
             return nullptr;
         }
-        return std::make_unique<StaticHandler>(root_path);
+        return std::make_unique<StaticHandler>(root_path, prefix);
     }
     else {
         return nullptr;
