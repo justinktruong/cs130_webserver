@@ -57,7 +57,7 @@ target_link_libraries(dispatcher echo_handler static_handler config_parser logge
 
 # TODO(!): Update test executable name, srcs, and deps
 add_executable(config_parser_test tests/config_parser_test.cc)
-target_link_libraries(config_parser_test config_parser gtest_main)
+target_link_libraries(config_parser_test config_parser gtest_main logger Boost::log_setup Boost::log)
 add_executable(request_processor_test tests/request_processor_test.cc)
 target_link_libraries(request_processor_test request_processor gtest_main)
 add_executable(server_test tests/server_test.cc)

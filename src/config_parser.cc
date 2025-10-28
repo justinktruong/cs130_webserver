@@ -17,6 +17,7 @@
 #include <map>
 
 #include "config_parser.h"
+#include "logger.h"
 
 using HandlerConfiguration = std::map<std::string, std::string>;
 using RoutingTable = std::map<std::string, HandlerConfiguration>;
@@ -238,6 +239,7 @@ bool NginxConfigParser::Parse(std::istream* config_file, NginxConfig* config) {
         // Error.
         break;
       }
+      BOOST_LOG_TRIVIAL(info) << "Successfully finished parsing config file.";
       return true;
     } else {
       // Error. Unknown token.
@@ -246,9 +248,8 @@ bool NginxConfigParser::Parse(std::istream* config_file, NginxConfig* config) {
     last_token_type = token_type;
   }
 
-  printf ("Bad transition from %s to %s\n",
-          TokenTypeAsString(last_token_type),
-          TokenTypeAsString(token_type));
+  BOOST_LOG_TRIVIAL(error) << "Bad transition from " << TokenTypeAsString(last_token_type) << " to " <<
+          TokenTypeAsString(token_type) << " while parsing config file.";
   return false;
 }
 
@@ -256,7 +257,7 @@ bool NginxConfigParser::Parse(const char* file_name, NginxConfig* config) {
   std::ifstream config_file;
   config_file.open(file_name);
   if (!config_file.good()) {
-    printf ("Failed to open config file: %s\n", file_name);
+    BOOST_LOG_TRIVIAL(error) << "Failed to open config file: " << file_name;
     return false;
   }
 
@@ -275,7 +276,7 @@ int NginxConfig::GetPort() const {
         try {
           return std::stoi(statement->tokens_[1]);  // Look at second token for port number
         } catch (const std::exception&) {
-          std::cerr << "Invalid port: " << statement->tokens_[1] << std::endl;
+          BOOST_LOG_TRIVIAL(error) << "Invalid port: " << statement->tokens_[1];
           return -1;
         }
       }

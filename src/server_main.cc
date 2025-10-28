@@ -11,7 +11,6 @@
 #include <cstdlib>
 #include <iostream>
 #include <boost/asio.hpp>
-#include <boost/log/trivial.hpp>
 #include <fstream>
 #include <string>
 
@@ -25,9 +24,36 @@ using boost::asio::ip::tcp;
 using HandlerConfiguration = std::map<std::string, std::string>;
 using RoutingTable = std::map<std::string, HandlerConfiguration>;
 
+// Global pointer to the io_service instance for access in the signal handler
+// Note: This must be set ONLY once and used carefully.
+boost::asio::io_service *global_io_service = nullptr;
+
+void signal_handler(int signal)
+{
+  if (signal == SIGINT || signal == SIGTERM)
+  {
+    BOOST_LOG_TRIVIAL(warning) << "Received signal " << signal << ". Initiating graceful shutdown.";
+
+    // This is the critical change: Stop the io_service
+    if (global_io_service)
+    {
+      global_io_service->stop();
+    }
+  }
+}
+
+void register_signal_handler()
+{
+  std::signal(SIGINT, signal_handler);
+  std::signal(SIGTERM, signal_handler);
+}
+
 int main(int argc, char* argv[]) 
 {
+  // Initialize logging to file and console
   init_logging();
+  register_signal_handler();
+
   try 
   {
     if (argc != 2) 
@@ -39,6 +65,7 @@ int main(int argc, char* argv[])
     // Parses config file
     NginxConfigParser config_parser;
     NginxConfig config;
+    BOOST_LOG_TRIVIAL(info) << "Parsing config file: " << argv[1];
     config_parser.Parse(argv[1], &config);
 
     // Grabs port number for config file
@@ -52,6 +79,7 @@ int main(int argc, char* argv[])
     auto dispatcher = std::make_shared<Dispatcher>(routing_table);
 
     boost::asio::io_service io_service;
+    global_io_service = &io_service;
     BOOST_LOG_TRIVIAL(info) << "Starting server on port " << port;
     server s(io_service, port, dispatcher);
 

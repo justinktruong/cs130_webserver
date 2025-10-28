@@ -15,6 +15,9 @@
 #include <boost/log/utility/setup/common_attributes.hpp>
 #include <boost/log/utility/setup/console.hpp>
 #include <boost/log/utility/setup/file.hpp>
+#include <boost/stacktrace.hpp>
+#include <cstdlib>
+#include <filesystem>
 
 namespace logging = boost::log;
 namespace sinks = boost::log::sinks;

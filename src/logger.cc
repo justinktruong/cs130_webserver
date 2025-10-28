@@ -1,7 +1,4 @@
 #include "logger.h"
-#include <boost/stacktrace.hpp>
-#include <cstdlib>
-#include <filesystem>
 
 namespace logging = boost::log;
 namespace keywords = boost::log::keywords;
@@ -14,9 +11,6 @@ void log_exception(const std::exception &e)
     BOOST_LOG_TRIVIAL(debug) << "Stacktrace:\n"
                              << boost::stacktrace::stacktrace();
 }
-
-#include <boost/log/attributes/current_thread_id.hpp>
-// ... other necessary includes
 
 void init_logging()
 {
