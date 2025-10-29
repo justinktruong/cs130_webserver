@@ -71,6 +71,12 @@ void session::handle_read(const boost::system::error_code& error, size_t bytes_t
             // Capture start time immediately after the request is fully parsed, to log latency later
             boost::posix_time::ptime start_time = boost::posix_time::microsec_clock::local_time();
             request_ = request_parser.get();
+            auto it = request_.find("X-Forwarded-For");
+            if (it != request_.end())
+            {
+                ip_address_ = it->value();
+            }
+            
             // Log the incoming request method and target before dispatch
             BOOST_LOG_TRIVIAL(info) << "REQUEST: " << request_.method_string()
                                     << " " << request_.target()
