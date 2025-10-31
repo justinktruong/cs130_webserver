@@ -75,7 +75,8 @@ void init_logging()
                             << "] "
                             << "[TID:" << expr::attr<boost::log::attributes::current_thread_id::value_type>("ThreadID")
                             << "] [" << boost::log::trivial::severity
-                            << "] " << expr::smessage));
+                            << "] " << expr::smessage),
+        keywords::auto_flush = true);
 
     // --- Common attributes ---
     // Register current thread ID attribute for logging
