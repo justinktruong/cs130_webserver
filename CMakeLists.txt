@@ -37,7 +37,6 @@ include_directories(include)
 # TODO(!): Update name and srcs
 add_library(server src/server.cc)
 add_library(session src/session.cc)
-add_library(request_processor src/request_processor.cc)
 add_library(config_parser src/config_parser.cc)
 add_library(echo_handler src/EchoHandler.cc)
 add_library(dispatcher src/Dispatcher.cc)
@@ -46,9 +45,9 @@ add_library(logger src/logger.cc)
 
 # TODO(!): Update executable name, srcs, and deps
 add_executable(webserver src/server_main.cc)
-target_link_libraries(webserver server session config_parser request_processor dispatcher echo_handler static_handler logger
+target_link_libraries(webserver server session config_parser dispatcher echo_handler static_handler logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
-target_link_libraries(session dispatcher echo_handler static_handler request_processor logger
+target_link_libraries(session dispatcher echo_handler static_handler logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 target_link_libraries(server dispatcher session logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
@@ -58,8 +57,6 @@ target_link_libraries(dispatcher echo_handler static_handler config_parser logge
 # TODO(!): Update test executable name, srcs, and deps
 add_executable(config_parser_test tests/config_parser_test.cc)
 target_link_libraries(config_parser_test config_parser gtest_main logger Boost::log_setup Boost::log)
-add_executable(request_processor_test tests/request_processor_test.cc)
-target_link_libraries(request_processor_test request_processor gtest_main)
 add_executable(server_test tests/server_test.cc)
 target_link_libraries(server_test server gtest_main)
 add_executable(session_test tests/session_test.cc)
@@ -73,7 +70,6 @@ target_link_libraries(static_handler_test static_handler gtest_main logger Boost
 
 
 # TODO(!): Update with test binary
-gtest_discover_tests(request_processor_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(config_parser_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(server_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(session_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -102,5 +98,5 @@ configure_file(
 
 # TODO(!): Update with target/test targets
 include(cmake/CodeCoverageReportConfig.cmake)
-generate_coverage_report(TARGETS webserver config_parser request_processor server session echo_handler dispatcher static_handler
-                        TESTS config_parser_test request_processor_test server_test session_test echo_handler_test dispatcher_test static_handler_test)
+generate_coverage_report(TARGETS webserver config_parser server session echo_handler dispatcher static_handler
+                        TESTS config_parser_test server_test session_test echo_handler_test dispatcher_test static_handler_test)
