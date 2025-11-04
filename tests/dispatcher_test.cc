@@ -107,3 +107,20 @@ TEST_F(DispatcherFixture, CreatesStaticHandler) {
     auto static_handler = dynamic_cast<StaticHandler*>(handler.get());
     ASSERT_NE(static_handler, nullptr);
 }
+
+// Test if Dispatcher can handle nested route cases (longest prefix match)
+TEST_F(DispatcherFixture, HandlesNestedRoutes) {
+    // Create a routing table with nested static paths
+    RoutingTable nested_routing_table = {
+        {"/static", {{"handler", "StaticHandler"}, {"root", "./public"}}},
+        {"/static/images", {{"handler", "StaticHandler"}, {"root", "./images"}}}
+    };
+
+    TestableDispatcher dispatcher(nested_routing_table);
+
+    // Request targets a nested route
+    std::string match = dispatcher.FindMatchingPrefix("/static/images/pic.jpg");
+
+    // The longest prefix match should be "/static/images"
+    EXPECT_EQ(match, "/static/images");
+}

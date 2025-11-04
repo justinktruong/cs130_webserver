@@ -16,7 +16,7 @@ using RoutingTable = std::map<std::string, HandlerConfiguration>;
 Dispatcher::Dispatcher(RoutingTable routing_table) 
     : routing_table_(std::move(routing_table)) {}
    
-// FindMatchingPrefix takes the uri of the request and tries to find a match in the routing table
+// FindMatchingPrefix takes the uri of the request and performs longest prefix match
 std::string Dispatcher::FindMatchingPrefix(const std::string& request_target) const {
     std::string uri = request_target;
 
@@ -31,16 +31,24 @@ std::string Dispatcher::FindMatchingPrefix(const std::string& request_target) co
     std::string best_match;
     if (routing_table_.count(uri)) best_match = uri;    // If uri is a single prefix (e.g. "/echo"), save as best match
 
-    // Get the first prefix in the URI
+    // Perform longest prefix match
     for (int i = 1; i < uri.size(); ++i) {
         if (uri[i] == '/') {
-            std::string prefix = uri.substr(0, i); 
+            std::string prefix = uri.substr(0, i);
             if (routing_table_.count(prefix)) {
-                best_match = prefix;
-                break;
+                // update only if this prefix is longer than the current best
+                if (prefix.size() > best_match.size()) {
+                    best_match = prefix;
+                }
             }
         }
     }
+
+    // check the full URI at the end
+    if (routing_table_.count(uri) && uri.size() > best_match.size()) {
+        best_match = uri;
+    }
+
     return best_match;
 }
 
