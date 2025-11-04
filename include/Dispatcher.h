@@ -19,7 +19,7 @@ public:
     std::unique_ptr<RequestHandler> BuildHandler(const std::string& request_target) const;
 
 protected:
-    std::string FindMatchingPrefix(const std::string& request_target) const;
+    std::string FindLongestMatchingPrefix(const std::string& request_target) const;
     std::string GetRequestedParameter(const std::string& prefix, std::string parameter) const;
     
 private:

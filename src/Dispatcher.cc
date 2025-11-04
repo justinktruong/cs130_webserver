@@ -16,8 +16,8 @@ using RoutingTable = std::map<std::string, HandlerConfiguration>;
 Dispatcher::Dispatcher(RoutingTable routing_table) 
     : routing_table_(std::move(routing_table)) {}
    
-// FindMatchingPrefix takes the uri of the request and performs longest prefix match
-std::string Dispatcher::FindMatchingPrefix(const std::string& request_target) const {
+// Takes the uri of the request and performs longest prefix match
+std::string Dispatcher::FindLongestMatchingPrefix(const std::string& request_target) const {
     std::string uri = request_target;
 
     // Add a '/' in the beginning if missing and remove trailing '/'
@@ -73,7 +73,7 @@ std::string Dispatcher::GetRequestedParameter(const std::string& prefix, std::st
 
 
 std::unique_ptr<RequestHandler> Dispatcher::BuildHandler(const std::string& request_target) const {
-    std::string prefix = FindMatchingPrefix(request_target);
+    std::string prefix = FindLongestMatchingPrefix(request_target);
     std::string handler_type = GetRequestedParameter(prefix, "handler");
 
     // --- NEW LOGGING: Log the dispatch decision ---

@@ -15,7 +15,7 @@ public:
     TestableDispatcher(RoutingTable routing_table)
         : Dispatcher(std::move(routing_table)) {}
 
-    using Dispatcher::FindMatchingPrefix;
+    using Dispatcher::FindLongestMatchingPrefix;
     using Dispatcher::GetRequestedParameter;
 };
 
@@ -45,7 +45,7 @@ protected:
 // Test if Dispatcher can correctly get the best match
 TEST_F(DispatcherFixture, FindBestPrefixForEcho) {
     TestableDispatcher dispatcher(routing_table);
-    std::string match = dispatcher.FindMatchingPrefix(std::string(request.target()));
+    std::string match = dispatcher.FindLongestMatchingPrefix(std::string(request.target()));
     EXPECT_EQ(match, "/echo"); 
 }
 
@@ -75,14 +75,14 @@ TEST_F(DispatcherFixture, ReturnNullPtr) {
 // Test if Dispatcher adds missing '/'
 TEST_F(DispatcherFixture, AddsMissingSlash) {
     TestableDispatcher dispatcher(routing_table);
-    std::string match = dispatcher.FindMatchingPrefix("echo");
+    std::string match = dispatcher.FindLongestMatchingPrefix("echo");
     EXPECT_EQ(match, "/echo"); 
 }
 
 // Test if Dispatcher removes trailing '/'
 TEST_F(DispatcherFixture, RemoveTrailingSlash) {
     TestableDispatcher dispatcher(routing_table);
-    std::string match = dispatcher.FindMatchingPrefix("/echo//////");
+    std::string match = dispatcher.FindLongestMatchingPrefix("/echo//////");
     EXPECT_EQ(match, "/echo"); 
 }
 
@@ -119,7 +119,7 @@ TEST_F(DispatcherFixture, HandlesNestedRoutes) {
     TestableDispatcher dispatcher(nested_routing_table);
 
     // Request targets a nested route
-    std::string match = dispatcher.FindMatchingPrefix("/static/images/pic.jpg");
+    std::string match = dispatcher.FindLongestMatchingPrefix("/static/images/pic.jpg");
 
     // The longest prefix match should be "/static/images"
     EXPECT_EQ(match, "/static/images");
