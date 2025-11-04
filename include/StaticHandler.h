@@ -23,7 +23,6 @@ private:
 
     std::string get_mime_type(const std::string& path) const;
     bool read_file(const std::string& path, std::string& content) const;
-    std::string sanitize_path(const std::string& url_path) const;
 };
 
 #endif  // STATIC_HANDLER_H

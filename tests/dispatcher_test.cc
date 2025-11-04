@@ -124,3 +124,76 @@ TEST_F(DispatcherFixture, HandlesNestedRoutes) {
     // The longest prefix match should be "/static/images"
     EXPECT_EQ(match, "/static/images");
 }
+
+// Test GetRequestedParameter with empty prefix (line check in GetRequestedParameter)
+TEST_F(DispatcherFixture, GetRequestedParameterEmptyPrefix) {
+    TestableDispatcher dispatcher(routing_table);
+    std::string result = dispatcher.GetRequestedParameter("", "handler");
+    EXPECT_EQ(result, "");
+}
+
+// Test GetRequestedParameter with parameter that doesn't exist
+TEST_F(DispatcherFixture, GetRequestedParameterNonExistentParameter) {
+    TestableDispatcher dispatcher(routing_table);
+    std::string result = dispatcher.GetRequestedParameter("/echo", "nonexistent");
+    EXPECT_EQ(result, "");
+}
+
+// Test BuildHandler with StaticHandler missing root path (error logging branch)
+TEST_F(DispatcherFixture, StaticHandlerMissingRoot) {
+    RoutingTable bad_routing_table = {
+        {"/static", {{"handler", "StaticHandler"}}}  // Missing "root" parameter
+    };
+    
+    TestableDispatcher dispatcher(bad_routing_table);
+    auto handler = dispatcher.BuildHandler("/static/test.html");
+    EXPECT_EQ(handler, nullptr);
+}
+
+// Test FindLongestMatchingPrefix with single "/" (edge case for trailing slash removal)
+TEST_F(DispatcherFixture, RootPathOnly) {
+    RoutingTable root_routing_table = {
+        {"/", {{"handler", "EchoHandler"}}}
+    };
+    
+    TestableDispatcher dispatcher(root_routing_table);
+    std::string match = dispatcher.FindLongestMatchingPrefix("/");
+    EXPECT_EQ(match, "/");
+}
+
+// Test FindLongestMatchingPrefix when full URI matches (final check in function)
+TEST_F(DispatcherFixture, ExactFullURIMatch) {
+    RoutingTable exact_routing_table = {
+        {"/api", {{"handler", "EchoHandler"}}},
+        {"/api/v1/users", {{"handler", "StaticHandler"}, {"root", "./users"}}}
+    };
+    
+    TestableDispatcher dispatcher(exact_routing_table);
+    std::string match = dispatcher.FindLongestMatchingPrefix("/api/v1/users");
+    EXPECT_EQ(match, "/api/v1/users");
+}
+
+// Test BuildHandler with unknown handler type (else branch returning nullptr)
+TEST_F(DispatcherFixture, UnknownHandlerType) {
+    RoutingTable unknown_routing_table = {
+        {"/unknown", {{"handler", "UnknownHandler"}}}
+    };
+    
+    TestableDispatcher dispatcher(unknown_routing_table);
+    auto handler = dispatcher.BuildHandler("/unknown/path");
+    EXPECT_EQ(handler, nullptr);
+}
+
+// Test when full URI is longer than any prefix and should be the final match
+TEST_F(DispatcherFixture, FullURILongerThanPrefix) {
+    RoutingTable routing_table_with_longer_full_uri = {
+        {"/api", {{"handler", "EchoHandler"}}},
+        {"/api/v1/users/profile", {{"handler", "StaticHandler"}, {"root", "./profile"}}}
+    };
+    
+    TestableDispatcher dispatcher(routing_table_with_longer_full_uri);
+    
+    // This should match "/api" in the loop, but then line 49 updates to full URI
+    std::string match = dispatcher.FindLongestMatchingPrefix("/api/v1/users/profile");
+    EXPECT_EQ(match, "/api/v1/users/profile");
+}

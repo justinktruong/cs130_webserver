@@ -262,3 +262,17 @@ TEST_F(StaticHandlerTest, FileWithNoExtension) {
     
     remove("test_static/README");
 }
+
+// Test: Handle empty path after stripping prefix and slashes
+TEST_F(StaticHandlerTest, EmptyPathAfterStripping) {
+    // Use a URL prefix to trigger the empty path case
+    StaticHandler handler("test_static", "/static");
+    
+    // Request only the prefix with no file path
+    auto request = create_request("/static");
+    auto response = handler.handle_request(request);
+
+    EXPECT_EQ(response.result(), http::status::bad_request);
+    EXPECT_EQ(response[http::field::content_type], "text/plain");
+    EXPECT_EQ(response.body(), "400 Bad Request: Invalid path");
+}
