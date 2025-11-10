@@ -6,7 +6,7 @@ namespace http = boost::beast::http;
 
 class EchoHandlerFixture : public ::testing::Test {
 protected:
-    EchoHandler handler;
+    EchoHandler handler = EchoHandler("/echo", "");
 
     // HTTP request that all tests can reuse
     http::request<http::string_body> request;
