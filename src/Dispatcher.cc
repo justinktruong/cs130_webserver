@@ -2,7 +2,7 @@
 #include "RequestHandler.h"
 #include "EchoHandler.h"
 #include "StaticHandler.h"
-#include "StaticHandler.h"
+#include "DefaultHandler.h"
 #include <boost/beast/http.hpp>
 #include <boost/log/trivial.hpp>
 #include <map>
@@ -96,6 +96,9 @@ std::unique_ptr<RequestHandler> Dispatcher::BuildHandler(const std::string& requ
             return nullptr;
         }
         return std::make_unique<StaticHandler>(prefix, root_path);
+    }
+    else if (handler_type == "DefaultHandler") {
+        return std::make_unique<DefaultHandler>(prefix, root_path);
     }
     else {
         return nullptr;

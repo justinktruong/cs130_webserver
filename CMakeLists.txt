@@ -38,21 +38,22 @@ include_directories(include)
 add_library(server src/server.cc)
 add_library(session src/session.cc)
 add_library(config_parser src/config_parser.cc)
+add_library(dispatcher src/Dispatcher.cc)
 add_library(request_handler src/RequestHandler.cc)
 add_library(echo_handler src/EchoHandler.cc)
-add_library(dispatcher src/Dispatcher.cc)
 add_library(static_handler src/StaticHandler.cc)
+add_library(default_handler src/DefaultHandler.cc)
 add_library(logger src/logger.cc)
 
 # TODO(!): Update executable name, srcs, and deps
 add_executable(webserver src/server_main.cc)
-target_link_libraries(webserver server session config_parser dispatcher request_handler echo_handler static_handler logger
+target_link_libraries(webserver server session config_parser dispatcher request_handler echo_handler static_handler default_handler logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
-target_link_libraries(session dispatcher request_handler echo_handler static_handler logger
+target_link_libraries(session dispatcher request_handler echo_handler static_handler default_handler logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 target_link_libraries(server dispatcher session logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
-target_link_libraries(dispatcher request_handler echo_handler static_handler config_parser logger
+target_link_libraries(dispatcher request_handler echo_handler static_handler default_handler config_parser logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 
 # TODO(!): Update test executable name, srcs, and deps
