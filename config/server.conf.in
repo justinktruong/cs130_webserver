@@ -1,12 +1,12 @@
 server {
-    port 80;
+    listen 80;
 
     location /echo { 
         handler EchoHandler;
     }
 
     location / { 
-        handler EchoHandler;
+        handler DefaultHandler;
     }
 
     location /static {

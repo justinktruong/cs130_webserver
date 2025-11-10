@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+    #!/usr/bin/env bash
 # Exit on any error
 set -e
 
@@ -17,7 +17,7 @@ fi
 # Create a temporary config file
 TMP_CONFIG=$(mktemp)
 cat > "$TMP_CONFIG" <<'EOF'
-port 8888;
+listen 8888;
 
 location / {
     handler EchoHandler;

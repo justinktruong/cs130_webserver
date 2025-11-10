@@ -263,11 +263,12 @@ TEST_F(NginxConfigParserFixture, SemicolonAfterBlock) {
 }
 
 // Test port detection with various formats
-TEST_F(NginxConfigParserFixture, PortKeyword) {
-    std::istringstream ss("port 8080;");
-    parser.Parse(&ss, &out_config);
-    EXPECT_EQ(out_config.GetPort(), 8080);
-}
+// Removed test as updated API uses listen keyword only
+// TEST_F(NginxConfigParserFixture, PortKeyword) {
+//     std::istringstream ss("port 8080;");
+//     parser.Parse(&ss, &out_config);
+//     EXPECT_EQ(out_config.GetPort(), 8080);
+// }
 
 TEST_F(NginxConfigParserFixture, ListenKeyword) {
     std::istringstream ss("listen 8080;");

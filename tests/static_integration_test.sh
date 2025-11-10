@@ -31,7 +31,7 @@ echo "Static1 content" > "$TMP_STATIC1/file.txt"
 # Create a temporary config file
 TMP_CONFIG=$(mktemp)
 cat > "$TMP_CONFIG" <<EOF
-port 8890;
+listen 8890;
 
 location /static {
     handler StaticHandler;
