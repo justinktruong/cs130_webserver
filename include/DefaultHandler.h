@@ -3,13 +3,18 @@
 
 #include "RequestHandler.h"
 #include <boost/beast/http.hpp>
+#include <map>
+#include <string>
 
+using HandlerArguments = std::map<std::string, std::string>;
 namespace http = boost::beast::http;
 
 class DefaultHandler : public RequestHandler
 {
 public:
     http::response<http::string_body> handle_request(const http::request<http::string_body> &request) override;
+
+    static std::unique_ptr<RequestHandler> create_handler(const HandlerArguments& args);
 };
 
 #endif // DEFAULT_HANDLER_H

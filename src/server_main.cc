@@ -16,8 +16,12 @@
 
 #include "config_parser.h"
 #include "Dispatcher.h"
+#include "RequestHandlerFactory.h"
 #include "logger.h"
 #include "server.h"
+#include "EchoHandler.h"
+#include "StaticHandler.h"
+#include "DefaultHandler.h"
 
 using boost::asio::ip::tcp;
 
@@ -75,8 +79,16 @@ int main(int argc, char* argv[])
       return 1;
     }
 
+    // Build Routing Table w/ location URL and map of their arguments
     RoutingTable routing_table = config.buildRoutingTable();
-    auto dispatcher = std::make_shared<Dispatcher>(routing_table);
+
+    // Create RequestHandlerFactory and register each handler to factory
+    auto factory = RequestHandlerFactory();
+    factory.register_factory("EchoHandler", &EchoHandler::create_handler);
+    factory.register_factory("StaticHandler", &StaticHandler::create_handler);
+    factory.register_factory("DefaultHandler", &DefaultHandler::create_handler);
+
+    auto dispatcher = std::make_shared<Dispatcher>(routing_table, factory);
 
     boost::asio::io_service io_service;
     global_io_service = &io_service;

@@ -4,6 +4,7 @@
 #include "RequestHandler.h"
 #include "EchoHandler.h"
 #include "StaticHandler.h"
+#include "RequestHandlerFactory.h"
 #include <boost/beast/http.hpp>
 #include <map>
 
@@ -15,7 +16,7 @@ using RoutingTable = std::map<std::string, HandlerConfiguration>;
 // Used ChatGPT to generate a skeleton class
 class Dispatcher {
 public:
-    Dispatcher(RoutingTable routing_table);
+    Dispatcher(RoutingTable routing_table, RequestHandlerFactory& factory);
     std::unique_ptr<RequestHandler> BuildHandler(const std::string& request_target) const;
 
 protected:
@@ -24,6 +25,7 @@ protected:
     
 private:
     RoutingTable routing_table_;
+    RequestHandlerFactory request_handler_factory_;
 };
 
 

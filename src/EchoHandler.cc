@@ -1,7 +1,11 @@
 #include "EchoHandler.h"
+#include "RequestHandlerFactory.h"
+#include <map>
+#include <string>
 #include <boost/log/trivial.hpp>
 #include <boost/beast/http.hpp>
 
+using HandlerArguments = std::map<std::string, std::string>;
 namespace http = boost::beast::http;
 
 http::response<http::string_body> EchoHandler::handle_request(const http::request<http::string_body> &request)
@@ -39,4 +43,10 @@ http::response<http::string_body> EchoHandler::handle_request(const http::reques
                             << " -> Status: " << response.result_int();
 
     return response;
+}
+
+
+std::unique_ptr<RequestHandler> EchoHandler::create_handler(const HandlerArguments& args) {
+    BOOST_LOG_TRIVIAL(info) << "FACTORY: Created EchoHandler";
+    return std::make_unique<EchoHandler>();
 }

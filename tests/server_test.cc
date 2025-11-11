@@ -1,10 +1,12 @@
 #include <gtest/gtest.h>
 #include "server.h"
 #include "Dispatcher.h"
+#include "RequestHandlerFactory.h"
 #include <boost/asio.hpp>
 #include <thread>
 #include <chrono>
 
+using HandlerConfiguration = std::map<std::string, std::string>;
 using RoutingTable = std::map<std::string, HandlerConfiguration>;
 
 // Subclass to access private methods for testing
@@ -27,7 +29,8 @@ protected:
 static std::shared_ptr<const Dispatcher> MakeTestDispatcher() {
     RoutingTable routing_table;
     routing_table["/echo"] = {{"handler", "EchoHandler"}};
-    return std::make_shared<Dispatcher>(std::move(routing_table));
+    RequestHandlerFactory factory; 
+    return std::make_shared<Dispatcher>(std::move(routing_table), factory);
 }
 
 // Test server construction with valid port

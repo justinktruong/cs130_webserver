@@ -3,8 +3,10 @@
 
 #include "RequestHandler.h"
 #include <boost/beast/http.hpp>
+#include <map>
 #include <string>
 
+using HandlerArguments = std::map<std::string, std::string>;
 namespace http = boost::beast::http;
 
 // Handler for serving static files from a configured base directory
@@ -16,6 +18,8 @@ public:
 
     // Handles the HTTP request and returns a response with the file content or 404
     http::response<http::string_body> handle_request(const http::request<http::string_body>& request) override;
+
+    static std::unique_ptr<RequestHandler> create_handler(const HandlerArguments& args);
 
 private:
     std::string path_;

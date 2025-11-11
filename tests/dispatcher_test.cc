@@ -1,5 +1,9 @@
 #include <gtest/gtest.h>
 #include "Dispatcher.h"
+#include "RequestHandlerFactory.h"
+#include "EchoHandler.h"
+#include "StaticHandler.h"
+#include "DefaultHandler.h"
 #include "config_parser.h"
 #include <boost/beast/http.hpp>
 #include <map>
@@ -12,8 +16,8 @@ using RoutingTable = std::map<std::string, HandlerConfiguration>;
 
 class TestableDispatcher : public Dispatcher {
 public:
-    TestableDispatcher(RoutingTable routing_table)
-        : Dispatcher(std::move(routing_table)) {}
+    TestableDispatcher(RoutingTable routing_table, RequestHandlerFactory& factory)
+        : Dispatcher(std::move(routing_table), factory) {}
 
     using Dispatcher::FindLongestMatchingPrefix;
     using Dispatcher::GetRequestedParameter;
@@ -27,10 +31,16 @@ protected:
 
     http::request<http::string_body> request;
     RoutingTable routing_table;
+    RequestHandlerFactory factory;
 
     void SetUp() {
         parser.Parse("example_configs/server_config", &out_config);
         routing_table = out_config.buildRoutingTable();
+
+        factory = RequestHandlerFactory();
+        factory.register_factory("EchoHandler", &EchoHandler::create_handler);
+        factory.register_factory("StaticHandler", &StaticHandler::create_handler);
+        factory.register_factory("DefaultHandler", &DefaultHandler::create_handler);
 
         request.method(http::verb::get);
         request.target("/echo/test");
@@ -42,16 +52,17 @@ protected:
     }
 };
 
+
 // Test if Dispatcher can correctly get the best match
 TEST_F(DispatcherFixture, FindBestPrefixForEcho) {
-    TestableDispatcher dispatcher(routing_table);
+    TestableDispatcher dispatcher(routing_table, factory);
     std::string match = dispatcher.FindLongestMatchingPrefix(std::string(request.target()));
     EXPECT_EQ(match, "/echo"); 
 }
 
 // Test if Dispatcher can correctly get the correct handler
 TEST_F(DispatcherFixture, FindCorrectHandlerForEcho) {
-    TestableDispatcher dispatcher(routing_table);
+    TestableDispatcher dispatcher(routing_table, factory);
     std::string match = dispatcher.GetRequestedParameter("/echo", "handler");
     EXPECT_EQ(match, "EchoHandler"); 
 }
@@ -59,43 +70,51 @@ TEST_F(DispatcherFixture, FindCorrectHandlerForEcho) {
 // Test if Dispatcher can correctly make the correct handler
 // Asked ChatGPT to help me write this test
 TEST_F(DispatcherFixture, CreatesEchoHandler) {
-    TestableDispatcher dispatcher(routing_table);
+    TestableDispatcher dispatcher(routing_table, factory);
     auto handler = dispatcher.BuildHandler(request.target());
     ASSERT_NE(handler, nullptr);
     EXPECT_NE(dynamic_cast<EchoHandler*>(handler.get()), nullptr);
 }
 
-// Test if Dispatcher returns nullptr on requets that do not exists
-TEST_F(DispatcherFixture, ReturnNullPtr) {
-    TestableDispatcher dispatcher(routing_table);
+// Test if Dispatcher returns DefaultHandler on URI that do not exists
+TEST_F(DispatcherFixture, ReturnDefaultHandler) {
+    TestableDispatcher dispatcher(routing_table, factory);
     auto handler = dispatcher.BuildHandler("/test");
-    EXPECT_EQ(handler, nullptr);
+    ASSERT_NE(handler, nullptr);
+
+    auto* def = dynamic_cast<DefaultHandler*>(handler.get());
+    ASSERT_NE(def, nullptr);
+
+    http::request<http::string_body> req{http::verb::get, "/anything", 11};
+    auto res = handler->handle_request(req);
+    EXPECT_EQ(res.result(), http::status::not_found);
+    EXPECT_FALSE(res.body().empty());
 }
 
 // Test if Dispatcher adds missing '/'
 TEST_F(DispatcherFixture, AddsMissingSlash) {
-    TestableDispatcher dispatcher(routing_table);
+    TestableDispatcher dispatcher(routing_table, factory);
     std::string match = dispatcher.FindLongestMatchingPrefix("echo");
     EXPECT_EQ(match, "/echo"); 
 }
 
 // Test if Dispatcher removes trailing '/'
 TEST_F(DispatcherFixture, RemoveTrailingSlash) {
-    TestableDispatcher dispatcher(routing_table);
+    TestableDispatcher dispatcher(routing_table, factory);
     std::string match = dispatcher.FindLongestMatchingPrefix("/echo//////");
     EXPECT_EQ(match, "/echo"); 
 }
 
 // Test if Dispatcher's GetRequestedParameter returns "" on invalid requets
 TEST_F(DispatcherFixture, SinglePrefix) {
-    TestableDispatcher dispatcher(routing_table);
+    TestableDispatcher dispatcher(routing_table, factory);
     std::string match = dispatcher.GetRequestedParameter("/test", "handler");
     EXPECT_EQ(match, ""); 
 }
 
 // Test if Dispatcher creates a StaticHandler with the correct root path
 TEST_F(DispatcherFixture, CreatesStaticHandler) {
-    TestableDispatcher dispatcher(routing_table);
+    TestableDispatcher dispatcher(routing_table, factory);
 
     // Example URL that should match a static handler in the routing table
     std::string static_url = "/static/index.html";
@@ -116,7 +135,7 @@ TEST_F(DispatcherFixture, HandlesNestedRoutes) {
         {"/static/images", {{"handler", "StaticHandler"}, {"root", "./images"}}}
     };
 
-    TestableDispatcher dispatcher(nested_routing_table);
+    TestableDispatcher dispatcher(nested_routing_table, factory);
 
     // Request targets a nested route
     std::string match = dispatcher.FindLongestMatchingPrefix("/static/images/pic.jpg");
@@ -127,14 +146,14 @@ TEST_F(DispatcherFixture, HandlesNestedRoutes) {
 
 // Test GetRequestedParameter with empty prefix (line check in GetRequestedParameter)
 TEST_F(DispatcherFixture, GetRequestedParameterEmptyPrefix) {
-    TestableDispatcher dispatcher(routing_table);
+    TestableDispatcher dispatcher(routing_table, factory);
     std::string result = dispatcher.GetRequestedParameter("", "handler");
     EXPECT_EQ(result, "");
 }
 
 // Test GetRequestedParameter with parameter that doesn't exist
 TEST_F(DispatcherFixture, GetRequestedParameterNonExistentParameter) {
-    TestableDispatcher dispatcher(routing_table);
+    TestableDispatcher dispatcher(routing_table, factory);
     std::string result = dispatcher.GetRequestedParameter("/echo", "nonexistent");
     EXPECT_EQ(result, "");
 }
@@ -145,7 +164,7 @@ TEST_F(DispatcherFixture, StaticHandlerMissingRoot) {
         {"/static", {{"handler", "StaticHandler"}}}  // Missing "root" parameter
     };
     
-    TestableDispatcher dispatcher(bad_routing_table);
+    TestableDispatcher dispatcher(bad_routing_table, factory);
     auto handler = dispatcher.BuildHandler("/static/test.html");
     EXPECT_EQ(handler, nullptr);
 }
@@ -156,7 +175,7 @@ TEST_F(DispatcherFixture, RootPathOnly) {
         {"/", {{"handler", "EchoHandler"}}}
     };
     
-    TestableDispatcher dispatcher(root_routing_table);
+    TestableDispatcher dispatcher(root_routing_table, factory);
     std::string match = dispatcher.FindLongestMatchingPrefix("/");
     EXPECT_EQ(match, "/");
 }
@@ -168,20 +187,28 @@ TEST_F(DispatcherFixture, ExactFullURIMatch) {
         {"/api/v1/users", {{"handler", "StaticHandler"}, {"root", "./users"}}}
     };
     
-    TestableDispatcher dispatcher(exact_routing_table);
+    TestableDispatcher dispatcher(exact_routing_table, factory);
     std::string match = dispatcher.FindLongestMatchingPrefix("/api/v1/users");
     EXPECT_EQ(match, "/api/v1/users");
 }
 
-// Test BuildHandler with unknown handler type (else branch returning nullptr)
+// Test BuildHandler with unknown handler type (else branch returning DefaultHandler)
 TEST_F(DispatcherFixture, UnknownHandlerType) {
     RoutingTable unknown_routing_table = {
         {"/unknown", {{"handler", "UnknownHandler"}}}
     };
     
-    TestableDispatcher dispatcher(unknown_routing_table);
+    TestableDispatcher dispatcher(unknown_routing_table, factory);
     auto handler = dispatcher.BuildHandler("/unknown/path");
-    EXPECT_EQ(handler, nullptr);
+    ASSERT_NE(handler, nullptr);
+
+    auto* def = dynamic_cast<DefaultHandler*>(handler.get());
+    ASSERT_NE(def, nullptr);
+
+    http::request<http::string_body> req{http::verb::get, "/anything", 11};
+    auto res = handler->handle_request(req);
+    EXPECT_EQ(res.result(), http::status::not_found);
+    EXPECT_FALSE(res.body().empty());
 }
 
 // Test when full URI is longer than any prefix and should be the final match
@@ -191,7 +218,7 @@ TEST_F(DispatcherFixture, FullURILongerThanPrefix) {
         {"/api/v1/users/profile", {{"handler", "StaticHandler"}, {"root", "./profile"}}}
     };
     
-    TestableDispatcher dispatcher(routing_table_with_longer_full_uri);
+    TestableDispatcher dispatcher(routing_table_with_longer_full_uri, factory);
     
     // This should match "/api" in the loop, but then line 49 updates to full URI
     std::string match = dispatcher.FindLongestMatchingPrefix("/api/v1/users/profile");

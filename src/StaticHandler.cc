@@ -5,7 +5,10 @@
 #include <sstream>
 #include <algorithm>
 #include <iostream>
+#include <map>
+#include <string>
 
+using HandlerArguments = std::map<std::string, std::string>;
 namespace http = boost::beast::http;
 
 StaticHandler::StaticHandler(const std::string &path, const std::string &root_dir)
@@ -138,4 +141,16 @@ bool StaticHandler::read_file(const std::string& path, std::string& content) con
     
     file.close();
     return true;
+}
+
+
+std::unique_ptr<RequestHandler> StaticHandler::create_handler(const HandlerArguments& args) {
+    auto location_it = args.find("location");
+    auto root_it = args.find("root");
+    if (location_it == args.end() || root_it == args.end()) {
+        return nullptr;
+    }
+
+    BOOST_LOG_TRIVIAL(info) << "FACTORY: Created StaticHandler";
+    return std::make_unique<StaticHandler>(location_it->second, root_it->second);
 }

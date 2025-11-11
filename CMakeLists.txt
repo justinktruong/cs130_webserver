@@ -34,7 +34,7 @@ message(STATUS "Boost version: ${Boost_VERSION}")
 
 include_directories(include)
 
-# TODO(!): Update name and srcs
+# Update name and srcs
 add_library(server src/server.cc)
 add_library(session src/session.cc)
 add_library(config_parser src/config_parser.cc)
@@ -43,19 +43,21 @@ add_library(echo_handler src/EchoHandler.cc)
 add_library(static_handler src/StaticHandler.cc)
 add_library(default_handler src/DefaultHandler.cc)
 add_library(logger src/logger.cc)
+add_library(request_handler_factory src/RequestHandlerFactory.cc)
 
-# TODO(!): Update executable name, srcs, and deps
+# Update executable name, srcs, and deps
 add_executable(webserver src/server_main.cc)
-target_link_libraries(webserver server session config_parser dispatcher echo_handler static_handler default_handler logger
+target_link_libraries(webserver server session config_parser dispatcher echo_handler static_handler default_handler request_handler_factory logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 target_link_libraries(session dispatcher echo_handler static_handler default_handler logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
-target_link_libraries(server dispatcher session logger
+target_link_libraries(server dispatcher session logger 
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
-target_link_libraries(dispatcher echo_handler static_handler default_handler config_parser logger
+target_link_libraries(dispatcher echo_handler static_handler default_handler request_handler_factory config_parser logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 
-# TODO(!): Update test executable name, srcs, and deps
+
+# Update test executable name, srcs, and deps
 add_executable(config_parser_test tests/config_parser_test.cc)
 target_link_libraries(config_parser_test config_parser gtest_main logger Boost::log_setup Boost::log)
 add_executable(server_test tests/server_test.cc)
@@ -65,14 +67,17 @@ target_link_libraries(session_test session gtest_main logger Boost::log_setup Bo
 add_executable(echo_handler_test tests/echo_handler_test.cc)
 target_link_libraries(echo_handler_test echo_handler gtest_main logger Boost::log_setup Boost::log)
 add_executable(dispatcher_test tests/dispatcher_test.cc)
-target_link_libraries(dispatcher_test dispatcher gtest_main logger Boost::log_setup Boost::log)
+target_link_libraries(dispatcher_test dispatcher echo_handler static_handler default_handler gtest_main logger Boost::log_setup Boost::log)
 add_executable(static_handler_test tests/static_handler_test.cc)
 target_link_libraries(static_handler_test static_handler gtest_main logger Boost::log_setup Boost::log)
 add_executable(default_handler_test tests/default_handler_test.cc)
 target_link_libraries(default_handler_test default_handler gtest_main logger Boost::log_setup Boost::log)
+add_executable(request_handler_factory_test tests/request_handler_factory_test.cc)
+target_link_libraries(request_handler_factory_test request_handler_factory default_handler gtest_main logger Boost::log_setup Boost::log)
 
 
-# TODO(!): Update with test binary
+
+# Update with test binary
 gtest_discover_tests(config_parser_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(server_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(session_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -80,6 +85,7 @@ gtest_discover_tests(echo_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_
 gtest_discover_tests(dispatcher_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(static_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(default_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+gtest_discover_tests(request_handler_factory_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 
 add_test(
     NAME integration_test
@@ -100,7 +106,7 @@ configure_file(
   @ONLY
 )
 
-# TODO(!): Update with target/test targets
+# Update with target/test targets
 include(cmake/CodeCoverageReportConfig.cmake)
-generate_coverage_report(TARGETS webserver config_parser server session echo_handler dispatcher static_handler
-                        TESTS config_parser_test server_test session_test echo_handler_test dispatcher_test static_handler_test default_handler_test)
+generate_coverage_report(TARGETS webserver config_parser server session echo_handler dispatcher static_handler default_handler request_handler_factory
+                        TESTS config_parser_test server_test session_test echo_handler_test dispatcher_test static_handler_test default_handler_test request_handler_factory_test)

@@ -3,6 +3,7 @@
 #include "EchoHandler.h"
 #include "StaticHandler.h"
 #include "DefaultHandler.h"
+#include "RequestHandlerFactory.h"
 #include <boost/beast/http.hpp>
 #include <boost/log/trivial.hpp>
 #include <map>
@@ -13,9 +14,10 @@ namespace http = boost::beast::http;
 using HandlerConfiguration = std::map<std::string, std::string>;
 using RoutingTable = std::map<std::string, HandlerConfiguration>;
 
-Dispatcher::Dispatcher(RoutingTable routing_table) 
-    : routing_table_(std::move(routing_table)) {}
+Dispatcher::Dispatcher(RoutingTable routing_table, RequestHandlerFactory& factory) 
+    : routing_table_(std::move(routing_table)), request_handler_factory_(factory) {}
    
+
 // Takes the uri of the request and performs longest prefix match
 std::string Dispatcher::FindLongestMatchingPrefix(const std::string& request_target) const {
     std::string uri = request_target;
@@ -48,7 +50,7 @@ std::string Dispatcher::FindLongestMatchingPrefix(const std::string& request_tar
     if (routing_table_.count(uri) && uri.size() > best_match.size()) {
         best_match = uri;
     }
-
+    
     return best_match;
 }
 
@@ -77,30 +79,22 @@ std::unique_ptr<RequestHandler> Dispatcher::BuildHandler(const std::string& requ
     std::string handler_type = GetRequestedParameter(prefix, "handler");
 
     // --- NEW LOGGING: Log the dispatch decision ---
-    if (handler_type.empty())
-    {
+    if (handler_type.empty()) {
         BOOST_LOG_TRIVIAL(warning) << "Dispatch failed: No handler found for target: " << request_target;
     }
-    else
-    {
+    else {
         BOOST_LOG_TRIVIAL(info) << "Dispatching request target '" << request_target << "' to Handler: " << handler_type;
     }
 
-    if (handler_type == "EchoHandler") {
-        return std::make_unique<EchoHandler>();
-    } 
-    else if (handler_type == "StaticHandler") {
-        std::string root_path = GetRequestedParameter(prefix, "root");
-        if (root_path.empty()) {
-            BOOST_LOG_TRIVIAL(error) << "Configuration error: StaticHandler configured without 'root' path for prefix: " << prefix;
-            return nullptr;
-        }
-        return std::make_unique<StaticHandler>(prefix, root_path);
+    // Add the location prefix to the map of arguments (prefix is used in Static Handler)
+    auto it = routing_table_.find(prefix);
+    if (it == routing_table_.end()) {
+        return request_handler_factory_.get_handler("DefaultHandler", {});
     }
-    else if (handler_type == "DefaultHandler") {
-        return std::make_unique<DefaultHandler>();
-    }
-    else {
-        return nullptr;
-    }
+    HandlerConfiguration args = it->second;
+    args["location"] = prefix;
+
+    // Create a handler
+    auto handler = request_handler_factory_.get_handler(handler_type, args);
+    return handler;
 }

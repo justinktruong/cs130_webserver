@@ -1,7 +1,10 @@
 #include "DefaultHandler.h"
 #include <boost/log/trivial.hpp>
 #include <boost/beast/http.hpp>
+#include <map>
+#include <string>
 
+using HandlerArguments = std::map<std::string, std::string>;
 namespace http = boost::beast::http;
 
 http::response<http::string_body> DefaultHandler::handle_request(const http::request<http::string_body> &request)
@@ -17,4 +20,10 @@ http::response<http::string_body> DefaultHandler::handle_request(const http::req
                             << " -> Status: " << response.result_int();
 
     return response;
+}
+
+
+std::unique_ptr<RequestHandler> DefaultHandler::create_handler(const HandlerArguments& args) {
+    BOOST_LOG_TRIVIAL(info) << "FACTORY: Created DefaultHandler";
+    return std::make_unique<DefaultHandler>();
 }

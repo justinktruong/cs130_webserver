@@ -2,6 +2,7 @@
 #include <gmock/gmock.h>
 #include "session.h"
 #include "Dispatcher.h"
+#include "RequestHandlerFactory.h"
 #include <boost/asio.hpp>
 
 using RoutingTable = std::map<std::string, HandlerConfiguration>;
@@ -31,7 +32,8 @@ protected:
 static std::shared_ptr<const Dispatcher> MakeTestDispatcher() {
     RoutingTable routing_table;
     routing_table["/echo"] = {{"handler", "EchoHandler"}};
-    return std::make_shared<Dispatcher>(std::move(routing_table));
+    RequestHandlerFactory factory; 
+    return std::make_shared<Dispatcher>(std::move(routing_table), factory);
 }
 
 // Test that session can be created successfully
