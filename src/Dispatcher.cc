@@ -86,11 +86,11 @@ std::unique_ptr<RequestHandler> Dispatcher::BuildHandler(const std::string& requ
         BOOST_LOG_TRIVIAL(info) << "Dispatching request target '" << request_target << "' to Handler: " << handler_type;
     }
 
-    std::string root_path = GetRequestedParameter(prefix, "root");
     if (handler_type == "EchoHandler") {
-        return std::make_unique<EchoHandler>(prefix, root_path);
+        return std::make_unique<EchoHandler>();
     } 
     else if (handler_type == "StaticHandler") {
+        std::string root_path = GetRequestedParameter(prefix, "root");
         if (root_path.empty()) {
             BOOST_LOG_TRIVIAL(error) << "Configuration error: StaticHandler configured without 'root' path for prefix: " << prefix;
             return nullptr;
@@ -98,7 +98,7 @@ std::unique_ptr<RequestHandler> Dispatcher::BuildHandler(const std::string& requ
         return std::make_unique<StaticHandler>(prefix, root_path);
     }
     else if (handler_type == "DefaultHandler") {
-        return std::make_unique<DefaultHandler>(prefix, root_path);
+        return std::make_unique<DefaultHandler>();
     }
     else {
         return nullptr;
