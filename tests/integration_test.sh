@@ -20,7 +20,7 @@ cat > "$TMP_CONFIG" <<'EOF'
 listen 8888;
 
 location / {
-    handler EchoHandler;
+    handler DefaultHandler;
 }
 
 location /echo {
@@ -48,15 +48,24 @@ SERVER_PID=$!
 # Give the server a moment to start
 sleep 1
 
-# Test if the server is running and responding
+# Test #1: Test echo handler
 echo "Running integration test on port 8888"
-RESPONSE=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8888/)
+RESPONSE_ECHO=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8888/echo)
 
-if [ "$RESPONSE" -eq 200 ]; then
+if [ "$RESPONSE_ECHO" -eq 200 ]; then
     echo "Basic GET request: PASSED"
 else
     echo "Basic GET request: FAILED"
-    echo "Response code: $RESPONSE"
+    echo "Response code: $RESPONSE_ECHO"
+    exit 1
+fi
+
+# Test 2: Default handler returns 404
+RESPONSE_DEFAULT=$(curl -s -o /dev/null -w "%{http_code}" http://localhost:8888/)
+if [ "$RESPONSE_DEFAULT" -eq 404 ]; then
+    echo "GET / (default handler): PASSED (404 Not Found)"
+else
+    echo "GET / (default handler): FAILED (expected 404, got $RESPONSE_DEFAULT)"
     exit 1
 fi
 

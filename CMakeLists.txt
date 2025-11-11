@@ -68,6 +68,8 @@ add_executable(dispatcher_test tests/dispatcher_test.cc)
 target_link_libraries(dispatcher_test dispatcher gtest_main logger Boost::log_setup Boost::log)
 add_executable(static_handler_test tests/static_handler_test.cc)
 target_link_libraries(static_handler_test static_handler gtest_main logger Boost::log_setup Boost::log)
+add_executable(default_handler_test tests/default_handler_test.cc)
+target_link_libraries(default_handler_test default_handler gtest_main logger Boost::log_setup Boost::log)
 
 
 # TODO(!): Update with test binary
@@ -77,6 +79,7 @@ gtest_discover_tests(session_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/
 gtest_discover_tests(echo_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(dispatcher_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(static_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+gtest_discover_tests(default_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 
 add_test(
     NAME integration_test
@@ -100,4 +103,4 @@ configure_file(
 # TODO(!): Update with target/test targets
 include(cmake/CodeCoverageReportConfig.cmake)
 generate_coverage_report(TARGETS webserver config_parser server session echo_handler dispatcher static_handler
-                        TESTS config_parser_test server_test session_test echo_handler_test dispatcher_test static_handler_test)
+                        TESTS config_parser_test server_test session_test echo_handler_test dispatcher_test static_handler_test default_handler_test)
