@@ -11,8 +11,8 @@
 
 namespace http = boost::beast::http;
 
-using HandlerConfiguration = std::map<std::string, std::string>;
-using RoutingTable = std::map<std::string, HandlerConfiguration>;
+using HandlerArguments = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerArguments>;
 
 class TestableDispatcher : public Dispatcher {
 public:

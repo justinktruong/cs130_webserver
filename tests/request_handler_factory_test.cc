@@ -8,13 +8,13 @@
 #include <string>
 
 namespace http = boost::beast::http;
-using HandlerConfiguration = std::map<std::string, std::string>;
+using HandlerArguments = std::map<std::string, std::string>;
 
 // Test fixture for RequestHandlerFactory tests
 class RequestHandlerFactoryTest : public ::testing::Test {
 protected:
     RequestHandlerFactory factory;
-    HandlerConfiguration args;
+    HandlerArguments args;
 };
 
 // Fake request handler for testing
@@ -24,7 +24,7 @@ public:
 
     http::response<http::string_body> handle_request(const http::request<http::string_body>& request) {}
 
-    static std::unique_ptr<RequestHandler> create_handler(const HandlerConfiguration& args) {
+    static std::unique_ptr<RequestHandler> create_handler(const HandlerArguments& args) {
         auto it = args.find("marker");
         if (it == args.end()) {
             return nullptr;
@@ -62,7 +62,7 @@ TEST_F(RequestHandlerFactoryTest, UnknownTypeReturnsNullptr) {
 TEST_F(RequestHandlerFactoryTest, RegisterAndConstructTestHandler) {
   factory.register_factory("TestHandler", &TestHandler::create_handler);
 
-  HandlerConfiguration args{{"marker", "hello"}};
+  HandlerArguments args{{"marker", "hello"}};
   auto handler = factory.get_handler("TestHandler", args);
   ASSERT_NE(handler, nullptr);
 

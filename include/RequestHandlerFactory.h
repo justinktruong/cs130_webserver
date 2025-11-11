@@ -8,15 +8,15 @@
 #include <boost/log/trivial.hpp>
 
 namespace http = boost::beast::http;
-using HandlerConfiguration = std::map<std::string, std::string>;
+using HandlerArguments = std::map<std::string, std::string>;
 
 // Used ChatGPT to help generate skeleton code 
 class RequestHandlerFactory {
 public:
-    using HandlerFactory = std::unique_ptr<RequestHandler> (*)(const HandlerConfiguration&);
+    using HandlerFactory = std::unique_ptr<RequestHandler> (*)(const HandlerArguments&);
 
     void register_factory(const std::string& handler_type, HandlerFactory factory);
-    std::unique_ptr<RequestHandler> get_handler(const std::string& handler_type, const HandlerConfiguration& args) const;
+    std::unique_ptr<RequestHandler> get_handler(const std::string& handler_type, const HandlerArguments& args) const;
 
 private:
     // Map of handler name and pointer to handler's create function 

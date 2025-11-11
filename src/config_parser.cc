@@ -19,8 +19,8 @@
 #include "config_parser.h"
 #include "logger.h"
 
-using HandlerConfiguration = std::map<std::string, std::string>;
-using RoutingTable = std::map<std::string, HandlerConfiguration>;
+using HandlerArguments = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerArguments>;
 
 
 NginxConfigParser::NginxConfigParser() {};
@@ -315,7 +315,7 @@ RoutingTable NginxConfig::buildRoutingTable() const {
       std::map<std::string, std::string> handler_config;
       // Checks if the configuration has a childblock (required because handler is defined inside)
       if (statement->child_block_ != nullptr) {
-        handler_config = statement->child_block_->getHandlerConfigurations();
+        handler_config = statement->child_block_->getHandlerArguments();
       }
       else {
         throw std::runtime_error("No handler configurations found for location: " + url);
@@ -348,8 +348,8 @@ std::string NginxConfig::NormalizePrefix(std::string prefix) {
 
 
 // For now, I am assuming inside location nest, configuration is only pair of two values and has no child block inside
-HandlerConfiguration NginxConfig::getHandlerConfigurations() const {
-  HandlerConfiguration handler_config;
+HandlerArguments NginxConfig::getHandlerArguments() const {
+  HandlerArguments handler_config;
   for (const auto& statement : statements_) {
     if (statement->tokens_.size() == 2) {  
       const std::string& key = statement->tokens_[0];

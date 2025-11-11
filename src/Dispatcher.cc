@@ -11,8 +11,8 @@
 
 namespace http = boost::beast::http;
 
-using HandlerConfiguration = std::map<std::string, std::string>;
-using RoutingTable = std::map<std::string, HandlerConfiguration>;
+using HandlerArguments = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerArguments>;
 
 Dispatcher::Dispatcher(RoutingTable routing_table, RequestHandlerFactory& factory) 
     : routing_table_(std::move(routing_table)), request_handler_factory_(factory) {}
@@ -91,7 +91,7 @@ std::unique_ptr<RequestHandler> Dispatcher::BuildHandler(const std::string& requ
     if (it == routing_table_.end()) {
         return request_handler_factory_.get_handler("DefaultHandler", {});
     }
-    HandlerConfiguration args = it->second;
+    HandlerArguments args = it->second;
     args["location"] = prefix;
 
     // Create a handler

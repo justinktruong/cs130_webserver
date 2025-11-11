@@ -8,8 +8,8 @@
 
 class NginxConfig;
 
-using HandlerConfiguration = std::map<std::string, std::string>;
-using RoutingTable = std::map<std::string, HandlerConfiguration>;
+using HandlerArguments = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerArguments>;
 
 // The parsed representation of a single config statement.
 class NginxConfigStatement {
@@ -27,7 +27,7 @@ public:
   int GetPort() const;
   RoutingTable buildRoutingTable() const;
 private:
-  HandlerConfiguration getHandlerConfigurations() const;
+  HandlerArguments getHandlerArguments() const;
   static std::string NormalizePrefix(std::string prefix); 
 };
 

@@ -5,7 +5,8 @@
 #include "RequestHandlerFactory.h"
 #include <boost/asio.hpp>
 
-using RoutingTable = std::map<std::string, HandlerConfiguration>;
+using HandlerArguments = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerArguments>;
 
 class TestableSession : public session {
 public:

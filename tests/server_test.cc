@@ -6,8 +6,8 @@
 #include <thread>
 #include <chrono>
 
-using HandlerConfiguration = std::map<std::string, std::string>;
-using RoutingTable = std::map<std::string, HandlerConfiguration>;
+using HandlerArguments = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerArguments>;
 
 // Subclass to access private methods for testing
 class TestableServer : public server {

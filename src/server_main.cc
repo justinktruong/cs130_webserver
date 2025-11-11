@@ -25,8 +25,8 @@
 
 using boost::asio::ip::tcp;
 
-using HandlerConfiguration = std::map<std::string, std::string>;
-using RoutingTable = std::map<std::string, HandlerConfiguration>;
+using HandlerArguments = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerArguments>;
 
 // Global pointer to the io_service instance for access in the signal handler
 // Note: This must be set ONLY once and used carefully.

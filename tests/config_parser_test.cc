@@ -1,8 +1,8 @@
 #include "gtest/gtest.h"
 #include "config_parser.h"
 
-using HandlerConfiguration = std::map<std::string, std::string>;
-using RoutingTable = std::map<std::string, HandlerConfiguration>;
+using HandlerArguments = std::map<std::string, std::string>;
+using RoutingTable = std::map<std::string, HandlerArguments>;
 
 class NginxConfigParserFixture : public ::testing::Test {
   /* Text fixture provides a parser and an output config object
