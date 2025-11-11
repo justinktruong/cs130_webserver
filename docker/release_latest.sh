@@ -13,6 +13,7 @@ gcloud container images add-tag \
 
 # Update VM to use :release
 gcloud compute instances update-container web-server \
+    --project=${PROJECT_ID} \
     --zone=us-west1-b \
     --container-image=gcr.io/${PROJECT_ID}/${IMAGE_NAME}:release
 
