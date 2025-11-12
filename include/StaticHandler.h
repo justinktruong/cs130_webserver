@@ -17,7 +17,7 @@ public:
     StaticHandler(const std::string &path, const std::string &root_dir);
 
     // Handles the HTTP request and returns a response with the file content or 404
-    http::response<http::string_body> handle_request(const http::request<http::string_body>& request) override;
+    std::unique_ptr<http::response<http::string_body>> handle_request( const http::request<http::string_body> &request) override;
 
     static std::unique_ptr<RequestHandler> create_handler(const HandlerArguments& args);
 

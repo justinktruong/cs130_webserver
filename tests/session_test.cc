@@ -18,6 +18,7 @@ public:
 };
 
 // Mock socket for testing session behavior
+// refactored tests with gpt
 class MockSocket {
 public:
     MOCK_METHOD(void, async_read_some, (boost::asio::mutable_buffer, std::function<void(const boost::system::error_code&, size_t)>));

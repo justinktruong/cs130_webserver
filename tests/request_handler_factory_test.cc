@@ -11,6 +11,7 @@ namespace http = boost::beast::http;
 using HandlerArguments = std::map<std::string, std::string>;
 
 // Test fixture for RequestHandlerFactory tests
+// Refactored by gpt
 class RequestHandlerFactoryTest : public ::testing::Test {
 protected:
     RequestHandlerFactory factory;
@@ -22,7 +23,12 @@ class TestHandler : public RequestHandler {
 public:
     explicit TestHandler(std::string captured) : captured_(std::move(captured)) {}
 
-    http::response<http::string_body> handle_request(const http::request<http::string_body>& request) {}
+    std::unique_ptr<http::response<http::string_body>> handle_request(const http::request<http::string_body>& request) override {
+        auto res = std::make_unique<http::response<http::string_body>>(http::status::ok, request.version());
+        res->body() = "OK";
+        res->prepare_payload();
+        return res;
+    }
 
     static std::unique_ptr<RequestHandler> create_handler(const HandlerArguments& args) {
         auto it = args.find("marker");
@@ -52,8 +58,8 @@ TEST_F(RequestHandlerFactoryTest, UnknownTypeReturnsNullptr) {
 
   http::request<http::string_body> req{http::verb::get, "/anything", 11};
   auto res = handler->handle_request(req);
-  EXPECT_EQ(res.result(), http::status::not_found);
-  EXPECT_FALSE(res.body().empty());
+  EXPECT_EQ(res->result(), http::status::not_found);
+  EXPECT_FALSE(res->body().empty());
 }
 
 

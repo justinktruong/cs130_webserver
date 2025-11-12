@@ -10,8 +10,7 @@ class RequestHandler {
 public:
     virtual ~RequestHandler() = default;
 
-    virtual http::response<http::string_body> handle_request(const http::request<http::string_body>& request) = 0;
+    virtual std::unique_ptr<http::response<http::string_body>> handle_request(const http::request<http::string_body>& request) = 0;
 };
-
 
 #endif  // REQUEST_HANDLER_H

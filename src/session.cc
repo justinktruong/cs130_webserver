@@ -101,11 +101,11 @@ void session::handle_read(const boost::system::error_code& error, size_t bytes_t
                 // Log the outgoing response status code
                 BOOST_LOG_TRIVIAL(info) << "RESPONSE: " << request_.method_string()
                                         << " " << request_.target()
-                                        << " -> Status: " << response_.result_int()
+                                        << " -> Status: " << response_->result_int()
                                         << " | Latency: " << latency_ms << "ms"
                                         << " | ReqBodyBytes: " << request_.body().size();
 
-                http::async_write(socket_, response_,
+                http::async_write(socket_, *response_,
                     boost::bind(&session::handle_write, this,
                     boost::asio::placeholders::error));
         }
@@ -147,13 +147,15 @@ void session::handle_write(const boost::system::error_code& error)
 void session::send_400_bad_request_response() {
     BOOST_LOG_TRIVIAL(warning) << "Sending 400 Bad Request to " << ip_address_;
     
-    response_.version(11);
-    response_.result(http::status::bad_request);
-    response_.set(http::field::content_type, "text/plain");
-    response_.body() = "400 Bad Request\r\n";
-    response_.keep_alive(false); 
-    response_.prepare_payload();
-    http::async_write(socket_, response_,
-                boost::bind(&session::handle_write, this,
-                boost::asio::placeholders::error));
+    response_ = std::make_unique<http::response<http::string_body>>();
+    response_->version(11);
+    response_->result(http::status::bad_request);
+    response_->set(http::field::content_type, "text/plain");
+    response_->body() = "400 Bad Request\r\n";
+    response_->keep_alive(false);
+    response_->prepare_payload();
+
+    http::async_write(socket_, *response_,
+        boost::bind(&session::handle_write, this,
+        boost::asio::placeholders::error));
 }

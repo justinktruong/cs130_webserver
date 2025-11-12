@@ -32,7 +32,7 @@ private:
 
   boost::beast::flat_buffer buffer_;
   http::request<http::string_body> request_; 
-  http::response<http::string_body> response_; 
+  std::unique_ptr<http::response<http::string_body>> response_;
   std::shared_ptr<const Dispatcher> dispatcher_;
   void send_400_bad_request_response();
 };

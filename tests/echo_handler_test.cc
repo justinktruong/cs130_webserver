@@ -22,9 +22,10 @@ protected:
 };
 
 // Tests that Echo Handler's response contains original request
+// used gpt to refactor tests
 TEST_F(EchoHandlerFixture, BodyContainsOriginalRequest) {
-    http::response<http::string_body> response = handler.handle_request(request);
-    std::string body = response.body();
+    std::unique_ptr<http::response<http::string_body>> response = handler.handle_request(request);
+    std::string body = response->body();
     EXPECT_NE(body.find("GET http://test.com/echo HTTP/1.1"), std::string::npos);
     EXPECT_NE(body.find("Host: localhost"), std::string::npos);
     EXPECT_NE(body.find("tester"), std::string::npos);
@@ -33,24 +34,24 @@ TEST_F(EchoHandlerFixture, BodyContainsOriginalRequest) {
 
 // Checks if Echo Handler returns 200 OK response 
 TEST_F(EchoHandlerFixture, Returns200OK) {
-    http::response<http::string_body> response = handler.handle_request(request);
-    EXPECT_EQ(response.result(), http::status::ok);
+    std::unique_ptr<http::response<http::string_body>> response = handler.handle_request(request);
+    EXPECT_EQ(response->result(), http::status::ok);
 }
 
 // Checks if content length mathes the body size 
 TEST_F(EchoHandlerFixture, ContentLengthMatchesBody) {
-    http::response<http::string_body> response = handler.handle_request(request);
-    ASSERT_TRUE(response.find(http::field::content_length) != response.end());
+    std::unique_ptr<http::response<http::string_body>> response = handler.handle_request(request);
+    ASSERT_TRUE(response->find(http::field::content_length) != response->end());
 
-    std::size_t len_header = std::stoull(std::string(response[http::field::content_length]));
-    EXPECT_EQ(len_header, response.body().size());
+    std::size_t len_header = std::stoull(std::string((*response)[http::field::content_length]));
+    EXPECT_EQ(len_header, response->body().size());
 }
 
 // Check if content-type is text/plain
 TEST_F(EchoHandlerFixture, ContentTypeIsTextPlain) {
-    http::response<http::string_body> response = handler.handle_request(request);
-    ASSERT_TRUE(response.find(http::field::content_type) != response.end());
-    EXPECT_EQ(response[http::field::content_type], "text/plain");
+    std::unique_ptr<http::response<http::string_body>> response = handler.handle_request(request);
+    ASSERT_TRUE(response->find(http::field::content_type) != response->end());
+    EXPECT_EQ((*response)[http::field::content_type], "text/plain");
 }
 
 // Checks if handler echo multiple headers
@@ -59,8 +60,8 @@ TEST_F(EchoHandlerFixture, EchoesArbitraryHeaders) {
     request.set(http::field::cache_control, "no-cache");
     request.prepare_payload();
 
-    http::response<http::string_body> response = handler.handle_request(request);
-    std::string body = response.body();
+    std::unique_ptr<http::response<http::string_body>> response = handler.handle_request(request);
+    std::string body = response->body();
 
     EXPECT_NE(body.find("Accept: text/html"), std::string::npos);
     EXPECT_NE(body.find("Cache-Control: no-cache"), std::string::npos);

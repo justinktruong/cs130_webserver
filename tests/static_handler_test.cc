@@ -8,6 +8,7 @@
 namespace http = boost::beast::http;
 
 // Test fixture for StaticHandler tests
+// refactored using gpt
 class StaticHandlerTest : public ::testing::Test {
 protected:
     void SetUp() override {
@@ -58,9 +59,9 @@ TEST_F(StaticHandlerTest, ServeHTMLFile) {
     auto request = create_request("/test.html");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response[http::field::content_type], "text/html");
-    EXPECT_EQ(response.body(), "<html><body>Test HTML</body></html>");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ((*response)[http::field::content_type], "text/html");
+    EXPECT_EQ(response->body(), "<html><body>Test HTML</body></html>");
 }
 
 // Test: Successfully serve a text file
@@ -69,9 +70,9 @@ TEST_F(StaticHandlerTest, ServeTextFile) {
     auto request = create_request("/test.txt");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response[http::field::content_type], "text/plain");
-    EXPECT_EQ(response.body(), "This is a test text file.");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ((*response)[http::field::content_type], "text/plain");
+    EXPECT_EQ(response->body(), "This is a test text file.");
 }
 
 // Test: Serve JPEG with correct MIME type
@@ -80,9 +81,9 @@ TEST_F(StaticHandlerTest, ServeJPEGFile) {
     auto request = create_request("/test.jpg");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response[http::field::content_type], "image/jpeg");
-    EXPECT_EQ(response.body(), "fake jpg data");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ((*response)[http::field::content_type], "image/jpeg");
+    EXPECT_EQ(response->body(), "fake jpg data");
 }
 
 // Test: Serve ZIP with correct MIME type
@@ -91,9 +92,9 @@ TEST_F(StaticHandlerTest, ServeZIPFile) {
     auto request = create_request("/test.zip");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response[http::field::content_type], "application/zip");
-    EXPECT_EQ(response.body(), "fake zip data");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ((*response)[http::field::content_type], "application/zip");
+    EXPECT_EQ(response->body(), "fake zip data");
 }
 
 // Test: Return 404 for non-existent file
@@ -102,9 +103,9 @@ TEST_F(StaticHandlerTest, FileNotFound) {
     auto request = create_request("/nonexistent.html");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::not_found);
-    EXPECT_EQ(response[http::field::content_type], "text/plain");
-    EXPECT_EQ(response.body(), "404 Not Found");
+    EXPECT_EQ(response->result(), http::status::not_found);
+    EXPECT_EQ((*response)[http::field::content_type], "text/plain");
+    EXPECT_EQ(response->body(), "404 Not Found");
 }
 
 // Test: Prevent directory traversal attacks
@@ -113,8 +114,8 @@ TEST_F(StaticHandlerTest, PreventDirectoryTraversal) {
     auto request = create_request("/../etc/passwd");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::bad_request);
-    EXPECT_EQ(response.body(), "400 Bad Request: Invalid path");
+    EXPECT_EQ(response->result(), http::status::bad_request);
+    EXPECT_EQ(response->body(), "400 Bad Request: Invalid path");
 }
 
 // Test: Handle paths with .. in the middle
@@ -123,8 +124,8 @@ TEST_F(StaticHandlerTest, PreventDirectoryTraversalMiddle) {
     auto request = create_request("/test/../../../etc/passwd");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::bad_request);
-    EXPECT_EQ(response.body(), "400 Bad Request: Invalid path");
+    EXPECT_EQ(response->result(), http::status::bad_request);
+    EXPECT_EQ(response->body(), "400 Bad Request: Invalid path");
 }
 
 // Test: Handle query parameters in URL
@@ -133,9 +134,9 @@ TEST_F(StaticHandlerTest, StripQueryParameters) {
     auto request = create_request("/test.txt?param=value");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response[http::field::content_type], "text/plain");
-    EXPECT_EQ(response.body(), "This is a test text file.");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ((*response)[http::field::content_type], "text/plain");
+    EXPECT_EQ(response->body(), "This is a test text file.");
 }
 
 // Test: Handle URL with leading slash
@@ -144,8 +145,8 @@ TEST_F(StaticHandlerTest, HandleLeadingSlash) {
     auto request = create_request("/test.txt");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response.body(), "This is a test text file.");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ(response->body(), "This is a test text file.");
 }
 
 // Test: Handle base path with trailing slash
@@ -154,8 +155,8 @@ TEST_F(StaticHandlerTest, BasePathWithTrailingSlash) {
     auto request = create_request("/test.txt");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response.body(), "This is a test text file.");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ(response->body(), "This is a test text file.");
 }
 
 // Test: Handle base path without trailing slash
@@ -164,8 +165,8 @@ TEST_F(StaticHandlerTest, BasePathWithoutTrailingSlash) {
     auto request = create_request("/test.txt");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response.body(), "This is a test text file.");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ(response->body(), "This is a test text file.");
 }
 
 // Test: Case-insensitive extension matching
@@ -176,8 +177,8 @@ TEST_F(StaticHandlerTest, CaseInsensitiveExtension) {
     auto request = create_request("/test.HTML");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response[http::field::content_type], "text/html");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ((*response)[http::field::content_type], "text/html");
     
     remove("test_static/test.HTML");
 }
@@ -190,8 +191,8 @@ TEST_F(StaticHandlerTest, UnknownExtensionDefaultMIME) {
     auto request = create_request("/test.unknown");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response[http::field::content_type], "application/octet-stream");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ((*response)[http::field::content_type], "application/octet-stream");
     
     remove("test_static/test.unknown");
 }
@@ -204,9 +205,9 @@ TEST_F(StaticHandlerTest, ServeEmptyFile) {
     auto request = create_request("/empty.txt");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response[http::field::content_type], "text/plain");
-    EXPECT_EQ(response.body(), "");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ((*response)[http::field::content_type], "text/plain");
+    EXPECT_EQ(response->body(), "");
     
     remove("test_static/empty.txt");
 }
@@ -218,7 +219,7 @@ TEST_F(StaticHandlerTest, ResponseVersionMatchesRequest) {
     request.version(11);  // HTTP/1.1
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.version(), 11);
+    EXPECT_EQ(response->version(), 11);
 }
 
 // Test: Common MIME types (.zip, .txt, .html, .jpg)
@@ -231,16 +232,16 @@ TEST_F(StaticHandlerTest, CommonMIMETypes) {
     StaticHandler handler("", "test_static");
 
     auto zip_response = handler.handle_request(create_request("/test.zip"));
-    EXPECT_EQ(zip_response[http::field::content_type], "application/zip");
+    EXPECT_EQ((*zip_response)[http::field::content_type], "application/zip");
 
     auto txt_response = handler.handle_request(create_request("/test.txt"));
-    EXPECT_EQ(txt_response[http::field::content_type], "text/plain");
+    EXPECT_EQ((*txt_response)[http::field::content_type], "text/plain");
 
     auto html_response = handler.handle_request(create_request("/test.html"));
-    EXPECT_EQ(html_response[http::field::content_type], "text/html");
+    EXPECT_EQ((*html_response)[http::field::content_type], "text/html");
 
     auto jpg_response = handler.handle_request(create_request("/test.jpg"));
-    EXPECT_EQ(jpg_response[http::field::content_type], "image/jpeg");
+    EXPECT_EQ((*jpg_response)[http::field::content_type], "image/jpeg");
 
     remove("test_static/test.zip");
     remove("test_static/test.txt");
@@ -256,9 +257,9 @@ TEST_F(StaticHandlerTest, FileWithNoExtension) {
     auto request = create_request("/README");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::ok);
-    EXPECT_EQ(response[http::field::content_type], "application/octet-stream");
-    EXPECT_EQ(response.body(), "This is a readme file with no extension");
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ((*response)[http::field::content_type], "application/octet-stream");
+    EXPECT_EQ(response->body(), "This is a readme file with no extension");
     
     remove("test_static/README");
 }
@@ -272,7 +273,7 @@ TEST_F(StaticHandlerTest, EmptyPathAfterStripping) {
     auto request = create_request("/static");
     auto response = handler.handle_request(request);
 
-    EXPECT_EQ(response.result(), http::status::bad_request);
-    EXPECT_EQ(response[http::field::content_type], "text/plain");
-    EXPECT_EQ(response.body(), "400 Bad Request: Invalid path");
+    EXPECT_EQ(response->result(), http::status::bad_request);
+    EXPECT_EQ((*response)[http::field::content_type], "text/plain");
+    EXPECT_EQ(response->body(), "400 Bad Request: Invalid path");
 }

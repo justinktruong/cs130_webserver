@@ -14,6 +14,7 @@ namespace http = boost::beast::http;
 using HandlerArguments = std::map<std::string, std::string>;
 using RoutingTable = std::map<std::string, HandlerArguments>;
 
+// refactored by gpt
 class TestableDispatcher : public Dispatcher {
 public:
     TestableDispatcher(RoutingTable routing_table, RequestHandlerFactory& factory)
@@ -87,8 +88,8 @@ TEST_F(DispatcherFixture, ReturnDefaultHandler) {
 
     http::request<http::string_body> req{http::verb::get, "/anything", 11};
     auto res = handler->handle_request(req);
-    EXPECT_EQ(res.result(), http::status::not_found);
-    EXPECT_FALSE(res.body().empty());
+    EXPECT_EQ(res->result(), http::status::not_found);
+    EXPECT_FALSE(res->body().empty());
 }
 
 // Test if Dispatcher adds missing '/'
@@ -207,8 +208,8 @@ TEST_F(DispatcherFixture, UnknownHandlerType) {
 
     http::request<http::string_body> req{http::verb::get, "/anything", 11};
     auto res = handler->handle_request(req);
-    EXPECT_EQ(res.result(), http::status::not_found);
-    EXPECT_FALSE(res.body().empty());
+    EXPECT_EQ(res->result(), http::status::not_found);
+    EXPECT_FALSE(res->body().empty());
 }
 
 // Test when full URI is longer than any prefix and should be the final match
