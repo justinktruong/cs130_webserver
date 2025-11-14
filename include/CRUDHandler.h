@@ -24,8 +24,12 @@ private:
     std::string api_prefix_; // Normalized location prefix from config (e.g. /api)
 
     bool is_valid_entity(const std::string& name) const;
+    bool is_valid_id(const std::string& id) const;
     std::unique_ptr<http::response<http::string_body>> handle_create(const std::string& entity,
                                                                      const http::request<http::string_body>& request);
+    std::unique_ptr<http::response<http::string_body>> handle_retrieve(const std::string& entity,
+                                                                       const std::string& id,
+                                                                       const http::request<http::string_body>& request);
 };
 
 #endif // CRUD_HANDLER_H
