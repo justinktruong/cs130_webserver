@@ -1,0 +1,159 @@
+#include "CRUDHandler.h"
+#include <boost/log/trivial.hpp>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+#include <mutex>
+
+namespace fs = std::filesystem;
+namespace http = boost::beast::http;
+
+// Global mutex to protect ID generation (simple approach for file-based store)
+static std::mutex g_crud_id_mutex;
+
+CRUDHandler::CRUDHandler(const std::string& data_root, const std::string& api_prefix)
+    : data_root_(data_root), api_prefix_(api_prefix) {}
+
+std::unique_ptr<RequestHandler> CRUDHandler::create_handler(const HandlerArguments& args) {
+    // Expect arguments: handler CRUDHandler, data_path <root>, location <prefix>
+    std::string data_path = "./crud_data";
+    auto it = args.find("data_path");
+    if (it != args.end()) {
+        data_path = it->second;
+    }
+    std::string prefix = "/api";
+    auto pit = args.find("location");
+    if (pit != args.end()) {
+        prefix = pit->second; // already normalized by config parser
+    }
+    BOOST_LOG_TRIVIAL(info) << "FACTORY: Created CRUDHandler root='" << data_path << "' prefix='" << prefix << "'";
+    return std::make_unique<CRUDHandler>(data_path, prefix);
+}
+
+bool CRUDHandler::is_valid_entity(const std::string& name) const {
+    if (name.empty()) return false;
+    for (char c : name) {
+        if (!(std::isalnum(static_cast<unsigned char>(c)) || c == '_' || c == '-')) {
+            return false;
+        }
+    }
+    return true;
+}
+
+std::unique_ptr<http::response<http::string_body>>
+CRUDHandler::handle_create(const std::string& entity, const http::request<http::string_body>& request) {
+    auto res = std::make_unique<http::response<http::string_body>>();
+    res->version(request.version());
+
+    if (!is_valid_entity(entity)) {
+        res->result(http::status::bad_request);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Invalid entity name";
+        res->prepare_payload();
+        return res;
+    }
+
+    fs::path entity_dir = fs::path(data_root_) / entity;
+
+    std::error_code ec;
+    fs::create_directories(entity_dir, ec);
+    if (ec) {
+        res->result(http::status::internal_server_error);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Failed to create entity directory";
+        res->prepare_payload();
+        return res;
+    }
+
+    uint64_t new_id = 0;
+    {
+        std::lock_guard<std::mutex> lock(g_crud_id_mutex);
+        // Find max numeric filename and increment
+        uint64_t max_id = 0;
+        for (auto& entry : fs::directory_iterator(entity_dir, ec)) {
+            if (ec) break; // ignore errors silently
+            if (!entry.is_regular_file()) continue;
+            std::string fname = entry.path().filename().string();
+            bool all_digits = !fname.empty() && std::all_of(fname.begin(), fname.end(), ::isdigit);
+            if (all_digits) {
+                try {
+                    uint64_t val = std::stoull(fname);
+                    if (val > max_id) max_id = val;
+                } catch (...) {}
+            }
+        }
+        new_id = max_id + 1;
+        fs::path file_path = entity_dir / std::to_string(new_id);
+        std::ofstream ofs(file_path);
+        if (!ofs.good()) {
+            res->result(http::status::internal_server_error);
+            res->set(http::field::content_type, "text/plain");
+            res->body() = "Failed to open file for writing";
+            res->prepare_payload();
+            return res;
+        }
+        ofs << request.body();
+        ofs.close();
+    }
+
+    res->result(http::status::created);
+    res->set(http::field::content_type, "application/json");
+    res->body() = std::string("{\"id\": ") + std::to_string(new_id) + "}";
+    res->prepare_payload();
+    BOOST_LOG_TRIVIAL(info) << "CRUDHandler: Created entity='" << entity << "' id=" << new_id;
+    return res;
+}
+
+std::unique_ptr<http::response<http::string_body>>
+CRUDHandler::handle_request(const http::request<http::string_body>& request) {
+    // Only handle POST create for now.
+    // Expected target format: <api_prefix>/<Entity>
+    std::string target = std::string(request.target());
+    // Strip query portion
+    auto qpos = target.find('?');
+    if (qpos != std::string::npos) target = target.substr(0, qpos);
+
+    // Normalize trailing slash
+    if (target.size() > 1 && target.back() == '/') target.pop_back();
+
+    // Ensure prefix matches configured api_prefix_
+    if (target.rfind(api_prefix_, 0) != 0) { // not starting with prefix
+        auto res = std::make_unique<http::response<http::string_body>>(http::status::not_found, request.version());
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Not handled by CRUDHandler";
+        res->prepare_payload();
+        return res;
+    }
+
+    // Remove prefix
+    std::string remainder = target.substr(api_prefix_.size());
+    if (!remainder.empty() && remainder[0] == '/') remainder.erase(0,1);
+
+    if (request.method() != http::verb::post) {
+        auto res = std::make_unique<http::response<http::string_body>>(http::status::method_not_allowed, request.version());
+        res->set(http::field::content_type, "text/plain");
+        res->set(http::field::allow, "POST");
+        res->body() = "Only POST supported for create";
+        res->prepare_payload();
+        return res;
+    }
+
+    if (remainder.empty()) {
+        auto res = std::make_unique<http::response<http::string_body>>(http::status::bad_request, request.version());
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Missing entity type";
+        res->prepare_payload();
+        return res;
+    }
+
+    // Entity name shouldn't contain '/' for create
+    if (remainder.find('/') != std::string::npos) {
+        auto res = std::make_unique<http::response<http::string_body>>(http::status::bad_request, request.version());
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "POST should be /prefix/<Entity>";
+        res->prepare_payload();
+        return res;
+    }
+
+    return handle_create(remainder, request);
+}

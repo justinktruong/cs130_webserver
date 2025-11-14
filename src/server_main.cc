@@ -22,6 +22,7 @@
 #include "EchoHandler.h"
 #include "StaticHandler.h"
 #include "DefaultHandler.h"
+#include "CRUDHandler.h"
 
 using boost::asio::ip::tcp;
 
@@ -87,6 +88,7 @@ int main(int argc, char* argv[])
     factory.register_factory("EchoHandler", &EchoHandler::create_handler);
     factory.register_factory("StaticHandler", &StaticHandler::create_handler);
     factory.register_factory("DefaultHandler", &DefaultHandler::create_handler);
+    factory.register_factory("CRUDHandler", &CRUDHandler::create_handler);
 
     auto dispatcher = std::make_shared<Dispatcher>(routing_table, factory);
 
