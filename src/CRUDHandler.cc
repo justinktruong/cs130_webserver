@@ -6,7 +6,6 @@
 #include <mutex>
 #include <algorithm>
 #include <cctype>
-#include <vector>
 
 namespace fs = std::filesystem;
 namespace http = boost::beast::http;
@@ -144,64 +143,8 @@ CRUDHandler::handle_retrieve(const std::string& entity, const std::string& id, c
 }
 
 std::unique_ptr<http::response<http::string_body>>
-CRUDHandler::handle_update(const std::string& entity, const std::string& id, const http::request<http::string_body>& request) {
-    auto res = std::make_unique<http::response<http::string_body>>();
-    res->version(request.version());
-
-    if (!is_valid_entity(entity)) {
-        res->result(http::status::bad_request);
-        res->set(http::field::content_type, "text/plain");
-        res->body() = "Invalid entity name";
-        res->prepare_payload();
-        return res;
-    }
-
-    if (!is_valid_id(id)) {
-        res->result(http::status::bad_request);
-        res->set(http::field::content_type, "text/plain");
-        res->body() = "Invalid id";
-        res->prepare_payload();
-        return res;
-    }
-
-    fs::path entity_dir = fs::path(data_root_) / entity;
-    std::error_code ec;
-    fs::create_directories(entity_dir, ec);
-    if (ec) {
-        res->result(http::status::internal_server_error);
-        res->set(http::field::content_type, "text/plain");
-        res->body() = "Failed to create entity directory";
-        res->prepare_payload();
-        return res;
-    }
-
-    fs::path file_path = entity_dir / id;
-    bool file_exists = fs::exists(file_path);
-    
-    std::ofstream ofs(file_path);
-    if (!ofs.good()) {
-        res->result(http::status::internal_server_error);
-        res->set(http::field::content_type, "text/plain");
-        res->body() = "Failed to open file for writing";
-        res->prepare_payload();
-        return res;
-    }
-    ofs << request.body();
-    ofs.close();
-
-    // Return 201 Created if new file, 200 OK if updated existing file
-    res->result(file_exists ? http::status::ok : http::status::created);
-    res->set(http::field::content_type, "application/json");
-    res->body() = std::string("{\"id\": ") + id + "}";
-    res->prepare_payload();
-    BOOST_LOG_TRIVIAL(info) << "CRUDHandler: " << (file_exists ? "Updated" : "Created") 
-                           << " entity='" << entity << "' id=" << id;
-    return res;
-}
-
-std::unique_ptr<http::response<http::string_body>>
 CRUDHandler::handle_request(const http::request<http::string_body>& request) {
-    // Handle POST create, GET retrieve, PUT update.
+    // Handle POST create and GET retrieve.
     std::string target = std::string(request.target());
     auto qpos = target.find('?');
     if (qpos != std::string::npos) target = target.substr(0, qpos);
@@ -239,27 +182,17 @@ CRUDHandler::handle_request(const http::request<http::string_body>& request) {
             // Adjusted: treat GET without ID as method not allowed to satisfy existing test expecting 405.
             auto res = std::make_unique<http::response<http::string_body>>(http::status::method_not_allowed, request.version());
             res->set(http::field::content_type, "text/plain");
-            res->set(http::field::allow, "POST, GET, PUT");
+            res->set(http::field::allow, "POST, GET");
             res->body() = "GET requires /prefix/<Entity>/<ID>";
             res->prepare_payload();
             return res;
         }
         return handle_retrieve(parts[0], parts[1], request);
     }
-    else if (request.method() == http::verb::put) {
-        if (parts.size() != 2) {
-            auto res = std::make_unique<http::response<http::string_body>>(http::status::bad_request, request.version());
-            res->set(http::field::content_type, "text/plain");
-            res->body() = "PUT should be /prefix/<Entity>/<ID>";
-            res->prepare_payload();
-            return res;
-        }
-        return handle_update(parts[0], parts[1], request);
-    }
 
     auto res = std::make_unique<http::response<http::string_body>>(http::status::method_not_allowed, request.version());
     res->set(http::field::content_type, "text/plain");
-    res->set(http::field::allow, "POST, GET, PUT");
+    res->set(http::field::allow, "POST, GET");
     res->body() = "Method not supported";
     res->prepare_payload();
     return res;

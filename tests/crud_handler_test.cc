@@ -1,7 +1,6 @@
 #include <gtest/gtest.h>
 #include <boost/beast/http.hpp>
 #include <filesystem>
-#include <fstream>
 #include "CRUDHandler.h"
 
 namespace http = boost::beast::http;
@@ -11,19 +10,6 @@ namespace fs = std::filesystem;
 static http::request<http::string_body> make_post(const std::string& target, const std::string& body) {
     http::request<http::string_body> req;
     req.method(http::verb::post);
-    req.target(target);
-    req.version(11);
-    req.set(http::field::host, "localhost");
-    req.set(http::field::content_type, "application/json");
-    req.body() = body;
-    req.prepare_payload();
-    return req;
-}
-
-// Helper to build a PUT request
-static http::request<http::string_body> make_put(const std::string& target, const std::string& body) {
-    http::request<http::string_body> req;
-    req.method(http::verb::put);
     req.target(target);
     req.version(11);
     req.set(http::field::host, "localhost");
@@ -106,96 +92,4 @@ TEST_F(CRUDHandlerCreateFixture, MissingEntityNameRejected) {
     auto request = make_post("/api", "{}");
     auto response = handler->handle_request(request);
     ASSERT_EQ(response->result(), http::status::bad_request);
-}
-
-// Test successful update of existing entity returns 200 OK
-TEST_F(CRUDHandlerCreateFixture, UpdateExistingEntityReturns200) {
-    // First create an entity
-    auto create_req = make_post("/api/Books", "{\"title\":\"Original\"}");
-    auto create_res = handler->handle_request(create_req);
-    ASSERT_EQ(create_res->result(), http::status::created);
-    
-    // Extract the ID from the response
-    std::string body = create_res->body();
-    size_t pos = body.find("{\"id\": ");
-    ASSERT_NE(pos, std::string::npos);
-    size_t start = pos + 7;
-    size_t end = body.find('}', start);
-    ASSERT_NE(end, std::string::npos);
-    std::string id_str = body.substr(start, end - start);
-    id_str.erase(0, id_str.find_first_not_of(' '));
-    id_str.erase(id_str.find_last_not_of(' ') + 1);
-    
-    // Now update it
-    auto update_req = make_put("/api/Books/" + id_str, "{\"title\":\"Updated\"}");
-    auto update_res = handler->handle_request(update_req);
-    ASSERT_EQ(update_res->result(), http::status::ok);
-    ASSERT_EQ((*update_res)[http::field::content_type], "application/json");
-    
-    // Verify the file was actually updated
-    fs::path file_path = fs::path(temp_root) / "Books" / id_str;
-    ASSERT_TRUE(fs::exists(file_path));
-    std::ifstream ifs(file_path);
-    std::string content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-    ASSERT_EQ(content, "{\"title\":\"Updated\"}");
-}
-
-// Test update of non-existent entity creates it and returns 201 Created
-TEST_F(CRUDHandlerCreateFixture, UpdateNonExistentEntityCreatesIt) {
-    auto request = make_put("/api/Books/999", "{\"title\":\"NewEntity\"}");
-    auto response = handler->handle_request(request);
-    ASSERT_EQ(response->result(), http::status::created);
-    ASSERT_EQ((*response)[http::field::content_type], "application/json");
-    
-    // Verify the file was created
-    fs::path file_path = fs::path(temp_root) / "Books" / "999";
-    ASSERT_TRUE(fs::exists(file_path));
-    std::ifstream ifs(file_path);
-    std::string content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-    ASSERT_EQ(content, "{\"title\":\"NewEntity\"}");
-}
-
-// Test update with invalid entity name returns specific error
-TEST_F(CRUDHandlerCreateFixture, UpdateInvalidEntityNameReturnsSpecificError) {
-    auto request = make_put("/api/Invalid/Name/1", "{}");
-    auto response = handler->handle_request(request);
-    ASSERT_EQ(response->result(), http::status::bad_request);
-    ASSERT_EQ(response->body(), "Invalid entity name");
-}
-
-// Test update with invalid id returns specific error
-TEST_F(CRUDHandlerCreateFixture, UpdateInvalidIdReturnsSpecificError) {
-    auto request = make_put("/api/Books/abc", "{}");
-    auto response = handler->handle_request(request);
-    ASSERT_EQ(response->result(), http::status::bad_request);
-    ASSERT_EQ(response->body(), "Invalid id");
-}
-
-// Test update actually modifies file content
-TEST_F(CRUDHandlerCreateFixture, UpdateModifiesFileContent) {
-    // Create entity
-    auto create_req = make_post("/api/Items", "{\"value\":\"old\"}");
-    auto create_res = handler->handle_request(create_req);
-    ASSERT_EQ(create_res->result(), http::status::created);
-    
-    // Extract ID
-    std::string body = create_res->body();
-    size_t pos = body.find("{\"id\": ");
-    size_t start = pos + 7;
-    size_t end = body.find('}', start);
-    std::string id_str = body.substr(start, end - start);
-    id_str.erase(0, id_str.find_first_not_of(' '));
-    id_str.erase(id_str.find_last_not_of(' ') + 1);
-    
-    // Update with new content
-    auto update_req = make_put("/api/Items/" + id_str, "{\"value\":\"new\"}");
-    auto update_res = handler->handle_request(update_req);
-    ASSERT_EQ(update_res->result(), http::status::ok);
-    
-    // Verify content changed
-    fs::path file_path = fs::path(temp_root) / "Items" / id_str;
-    std::ifstream ifs(file_path);
-    std::string content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
-    ASSERT_EQ(content, "{\"value\":\"new\"}");
-    ASSERT_NE(content, "{\"value\":\"old\"}");
 }

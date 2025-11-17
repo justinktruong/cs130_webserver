@@ -10,10 +10,8 @@
 namespace http = boost::beast::http;
 using HandlerArguments = std::map<std::string, std::string>;
 
-// CRUDHandler implements CRUD operations for JSON entities:
-// POST /<location>/<Entity> - Create entity (auto-generated ID)
-// GET /<location>/<Entity>/<ID> - Retrieve entity by ID
-// PUT /<location>/<Entity>/<ID> - Update or create entity with specific ID
+// CRUDHandler implements creation of JSON entities via POST /<location>/<Entity>
+// For now we only implement Create (POST). Retrieve will be added later.
 class CRUDHandler : public RequestHandler {
 public:
     explicit CRUDHandler(const std::string& data_root, const std::string& api_prefix);
@@ -32,9 +30,6 @@ private:
     std::unique_ptr<http::response<http::string_body>> handle_retrieve(const std::string& entity,
                                                                        const std::string& id,
                                                                        const http::request<http::string_body>& request);
-    std::unique_ptr<http::response<http::string_body>> handle_update(const std::string& entity,
-                                                                     const std::string& id,
-                                                                     const http::request<http::string_body>& request);
 };
 
 #endif // CRUD_HANDLER_H
