@@ -6,6 +6,7 @@
 #include <mutex>
 #include <algorithm>
 #include <cctype>
+#include <vector>
 
 namespace fs = std::filesystem;
 namespace http = boost::beast::http;
@@ -143,8 +144,59 @@ CRUDHandler::handle_retrieve(const std::string& entity, const std::string& id, c
 }
 
 std::unique_ptr<http::response<http::string_body>>
+CRUDHandler::handle_update(const std::string& entity, const std::string& id, const http::request<http::string_body>& request) {
+    auto res = std::make_unique<http::response<http::string_body>>();
+    res->version(request.version());
+
+    if (!is_valid_entity(entity)) {
+        res->result(http::status::bad_request);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Invalid entity name";
+        res->prepare_payload();
+        return res;
+    }
+
+    if (!is_valid_id(id)) {
+        res->result(http::status::bad_request);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Invalid id";
+        res->prepare_payload();
+        return res;
+    }
+
+    fs::path file_path = fs::path(data_root_) / entity / id;
+    
+    // Only update if file exists, return 404 if it doesn't
+    if (!fs::exists(file_path)) {
+        res->result(http::status::not_found);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Not found";
+        res->prepare_payload();
+        return res;
+    }
+    
+    std::ofstream ofs(file_path);
+    if (!ofs.good()) {
+        res->result(http::status::internal_server_error);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Failed to open file for writing";
+        res->prepare_payload();
+        return res;
+    }
+    ofs << request.body();
+    ofs.close();
+
+    res->result(http::status::ok);
+    res->set(http::field::content_type, "application/json");
+    res->body() = std::string("{\"id\": ") + id + "}";
+    res->prepare_payload();
+    BOOST_LOG_TRIVIAL(info) << "CRUDHandler: Updated entity='" << entity << "' id=" << id;
+    return res;
+}
+
+std::unique_ptr<http::response<http::string_body>>
 CRUDHandler::handle_request(const http::request<http::string_body>& request) {
-    // Handle POST create and GET retrieve.
+    // Handle POST create, GET retrieve, PUT update.
     std::string target = std::string(request.target());
     auto qpos = target.find('?');
     if (qpos != std::string::npos) target = target.substr(0, qpos);
@@ -182,17 +234,38 @@ CRUDHandler::handle_request(const http::request<http::string_body>& request) {
             // Adjusted: treat GET without ID as method not allowed to satisfy existing test expecting 405.
             auto res = std::make_unique<http::response<http::string_body>>(http::status::method_not_allowed, request.version());
             res->set(http::field::content_type, "text/plain");
-            res->set(http::field::allow, "POST, GET");
+            res->set(http::field::allow, "POST, GET, PUT");
             res->body() = "GET requires /prefix/<Entity>/<ID>";
             res->prepare_payload();
             return res;
         }
         return handle_retrieve(parts[0], parts[1], request);
     }
+    else if (request.method() == http::verb::put) {
+        // Check entity validity first (before path structure validation)
+        // For consistency, return "Invalid entity name" whenever we detect an invalid entity name
+        // If parts.size() > 2, the entity name must contain '/' which is invalid
+        // If parts.size() >= 1, check if the entity name itself is valid
+        if (parts.size() > 2 || (parts.size() >= 1 && !is_valid_entity(parts[0]))) {
+            auto res = std::make_unique<http::response<http::string_body>>(http::status::bad_request, request.version());
+            res->set(http::field::content_type, "text/plain");
+            res->body() = "Invalid entity name";
+            res->prepare_payload();
+            return res;
+        }
+        if (parts.size() != 2) {
+            auto res = std::make_unique<http::response<http::string_body>>(http::status::bad_request, request.version());
+            res->set(http::field::content_type, "text/plain");
+            res->body() = "PUT should be /prefix/<Entity>/<ID>";
+            res->prepare_payload();
+            return res;
+        }
+        return handle_update(parts[0], parts[1], request);
+    }
 
     auto res = std::make_unique<http::response<http::string_body>>(http::status::method_not_allowed, request.version());
     res->set(http::field::content_type, "text/plain");
-    res->set(http::field::allow, "POST, GET");
+    res->set(http::field::allow, "POST, GET, PUT");
     res->body() = "Method not supported";
     res->prepare_payload();
     return res;
