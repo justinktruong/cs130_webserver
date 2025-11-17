@@ -12,6 +12,7 @@ using HandlerArguments = std::map<std::string, std::string>;
 
 // CRUDHandler implements CRUD operations for JSON entities:
 // POST   /<location>/<Entity>        - Create entity (auto-generated ID)
+// GET    /<location>/<Entity>        - List all entity IDs
 // GET    /<location>/<Entity>/<ID>   - Retrieve entity by ID
 // PUT    /<location>/<Entity>/<ID>   - Update or create entity with specific ID
 // DELETE /<location>/<Entity>/<ID>   - Delete entity by ID
@@ -30,16 +31,21 @@ private:
     bool is_valid_id(const std::string& id) const;
 
     std::unique_ptr<http::response<http::string_body>> handle_create(const std::string& entity,
-                                                                     const http::request<http::string_body>& request);
+        const http::request<http::string_body>& request);
+
+    std::unique_ptr<http::response<http::string_body>> handle_list(const std::string& entity,const http::request<http::string_body>& request);
+
     std::unique_ptr<http::response<http::string_body>> handle_retrieve(const std::string& entity,
-                                                                       const std::string& id,
-                                                                       const http::request<http::string_body>& request);
+        const std::string& id,
+        const http::request<http::string_body>& request);
+
     std::unique_ptr<http::response<http::string_body>> handle_update(const std::string& entity,
-                                                                     const std::string& id,
-                                                                     const http::request<http::string_body>& request);
+        const std::string& id,
+        const http::request<http::string_body>& request);
+
     std::unique_ptr<http::response<http::string_body>> handle_delete(const std::string& entity,
-                                                                     const std::string& id,
-                                                                     const http::request<http::string_body>& request);
+        const std::string& id,
+        const http::request<http::string_body>& request);
 };
 
 #endif // CRUD_HANDLER_H

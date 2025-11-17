@@ -113,6 +113,72 @@ CRUDHandler::handle_create(const std::string& entity, const http::request<http::
 }
 
 std::unique_ptr<http::response<http::string_body>>
+CRUDHandler::handle_list(const std::string& entity,
+                         const http::request<http::string_body>& request) {
+    auto res = std::make_unique<http::response<http::string_body>>();
+    res->version(request.version());
+
+    if (!is_valid_entity(entity)) {
+        res->result(http::status::bad_request);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Invalid entity name";
+        res->prepare_payload();
+        return res;
+    }
+
+    fs::path entity_dir = fs::path(data_root_) / entity;
+
+    if (!fs::exists(entity_dir)) {
+        // Return empty array if directory doesn't exist
+        res->result(http::status::ok);
+        res->set(http::field::content_type, "application/json");
+        res->body() = "[]";
+        res->prepare_payload();
+        return res;
+    }
+
+    std::vector<std::string> ids;
+    std::error_code ec;
+    for (auto& entry : fs::directory_iterator(entity_dir, ec)) {
+        if (ec) break;
+        if (!entry.is_regular_file()) continue;
+        std::string fname = entry.path().filename().string();
+        // Only include files with numeric names (valid IDs)
+        if (!fname.empty() &&
+            std::all_of(fname.begin(), fname.end(),
+                        [](unsigned char c){ return std::isdigit(c); })) {
+            ids.push_back(fname);
+        }
+    }
+
+    // Sort IDs numerically
+    std::sort(ids.begin(), ids.end(), [](const std::string& a, const std::string& b) {
+        try {
+            return std::stoull(a) < std::stoull(b);
+        } catch (...) {
+            return a < b;
+        }
+    });
+
+    // Build JSON array of IDs (as numbers for consistency with create response)
+    std::ostringstream json_array;
+    json_array << "[";
+    for (size_t i = 0; i < ids.size(); ++i) {
+        if (i > 0) json_array << ", ";
+        json_array << ids[i]; // numeric strings -> JSON numbers
+    }
+    json_array << "]";
+
+    res->result(http::status::ok);
+    res->set(http::field::content_type, "application/json");
+    res->body() = json_array.str();
+    res->prepare_payload();
+    BOOST_LOG_TRIVIAL(info) << "CRUDHandler: Listed entity='" << entity
+                            << "' found " << ids.size() << " IDs";
+    return res;
+}
+
+std::unique_ptr<http::response<http::string_body>>
 CRUDHandler::handle_retrieve(const std::string& entity, const std::string& id, const http::request<http::string_body>& request) {
     auto res = std::make_unique<http::response<http::string_body>>();
     res->version(request.version());
@@ -245,7 +311,7 @@ CRUDHandler::handle_delete(const std::string& entity, const std::string& id, con
 
 std::unique_ptr<http::response<http::string_body>>
 CRUDHandler::handle_request(const http::request<http::string_body>& request) {
-    // Handle POST create, GET retrieve, PUT update, DELETE delete.
+    // Handle POST create, GET list/retrieve, PUT update, DELETE delete.
     std::string target = std::string(request.target());
     auto qpos = target.find('?');
     if (qpos != std::string::npos) target = target.substr(0, qpos);
@@ -258,7 +324,7 @@ CRUDHandler::handle_request(const http::request<http::string_body>& request) {
         return res;
     }
     std::string remainder = target.substr(api_prefix_.size());
-    if (!remainder.empty() && remainder[0] == '/') remainder.erase(0,1);
+    if (!remainder.empty() && remainder[0] == '/') remainder.erase(0, 1);
 
     // Split remainder on '/'
     std::vector<std::string> parts;
@@ -279,16 +345,20 @@ CRUDHandler::handle_request(const http::request<http::string_body>& request) {
         return handle_create(parts[0], request);
     }
     else if (request.method() == http::verb::get) {
-        if (parts.size() != 2) {
-            // Adjusted: treat GET without ID as method not allowed to satisfy existing test expecting 405.
-            auto res = std::make_unique<http::response<http::string_body>>(http::status::method_not_allowed, request.version());
+        if (parts.size() == 1) {
+            // GET /prefix/<Entity> -> list IDs
+            return handle_list(parts[0], request);
+        } else if (parts.size() == 2) {
+            // GET /prefix/<Entity>/<ID> -> retrieve by ID
+            return handle_retrieve(parts[0], parts[1], request);
+        } else {
+            auto res = std::make_unique<http::response<http::string_body>>(
+                http::status::bad_request, request.version());
             res->set(http::field::content_type, "text/plain");
-            res->set(http::field::allow, "POST, GET, PUT");
-            res->body() = "GET requires /prefix/<Entity>/<ID>";
+            res->body() = "GET should be /prefix/<Entity> or /prefix/<Entity>/<ID>";
             res->prepare_payload();
             return res;
         }
-        return handle_retrieve(parts[0], parts[1], request);
     }
     else if (request.method() == http::verb::put) {
         // Check entity validity first (before path structure validation)

@@ -116,7 +116,7 @@ TEST_F(CRUDHandlerCreateFixture, FileCreatedWithSequentialId) {
 // Test invalid method returns 405
 TEST_F(CRUDHandlerCreateFixture, NonPostReturns405) {
     http::request<http::string_body> bad_req;
-    bad_req.method(http::verb::get);
+    bad_req.method(http::verb::patch); // PATCH is not supported (only POST, GET, PUT, DELETE are)
     bad_req.target("/api/Shoes");
     bad_req.version(11);
     auto response = handler->handle_request(bad_req);
