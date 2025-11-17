@@ -195,8 +195,57 @@ CRUDHandler::handle_update(const std::string& entity, const std::string& id, con
 }
 
 std::unique_ptr<http::response<http::string_body>>
+CRUDHandler::handle_delete(const std::string& entity, const std::string& id, const http::request<http::string_body>& request) {
+    auto res = std::make_unique<http::response<http::string_body>>();
+    res->version(request.version());
+
+    if (!is_valid_entity(entity)) {
+        res->result(http::status::bad_request);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Invalid entity name";
+        res->prepare_payload();
+        return res;
+    }
+
+    if (!is_valid_id(id)) {
+        res->result(http::status::bad_request);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Invalid id";
+        res->prepare_payload();
+        return res;
+    }
+
+    fs::path file_path = fs::path(data_root_) / entity / id;
+
+    if (!fs::exists(file_path)) {
+        res->result(http::status::not_found);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Not found";
+        res->prepare_payload();
+        return res;
+    }
+
+    std::error_code ec;
+    bool removed = fs::remove(file_path, ec);
+    if (!removed || ec) {
+        res->result(http::status::internal_server_error);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Failed to delete file";
+        res->prepare_payload();
+        return res;
+    }
+
+    res->result(http::status::ok);
+    res->set(http::field::content_type, "application/json");
+    res->body() = std::string("{\"id\": ") + id + "}";
+    res->prepare_payload();
+    BOOST_LOG_TRIVIAL(info) << "CRUDHandler: Deleted entity='" << entity << "' id=" << id;
+    return res;
+}
+
+std::unique_ptr<http::response<http::string_body>>
 CRUDHandler::handle_request(const http::request<http::string_body>& request) {
-    // Handle POST create, GET retrieve, PUT update.
+    // Handle POST create, GET retrieve, PUT update, DELETE delete.
     std::string target = std::string(request.target());
     auto qpos = target.find('?');
     if (qpos != std::string::npos) target = target.substr(0, qpos);
@@ -262,10 +311,31 @@ CRUDHandler::handle_request(const http::request<http::string_body>& request) {
         }
         return handle_update(parts[0], parts[1], request);
     }
+    else if (request.method() == http::verb::delete_) {
+        // Check entity validity first (before path structure validation)
+        // For consistency, return "Invalid entity name" whenever we detect an invalid entity name
+        // If parts.size() > 2, the entity name must contain '/' which is invalid
+        // If parts.size() >= 1, check if the entity name itself is valid
+        if (parts.size() > 2 || (parts.size() >= 1 && !is_valid_entity(parts[0]))) {
+            auto res = std::make_unique<http::response<http::string_body>>(http::status::bad_request, request.version());
+            res->set(http::field::content_type, "text/plain");
+            res->body() = "Invalid entity name";
+            res->prepare_payload();
+            return res;
+        }
+        if (parts.size() != 2) {
+            auto res = std::make_unique<http::response<http::string_body>>(http::status::bad_request, request.version());
+            res->set(http::field::content_type, "text/plain");
+            res->body() = "DELETE should be /prefix/<Entity>/<ID>";
+            res->prepare_payload();
+            return res;
+        }
+        return handle_delete(parts[0], parts[1], request);
+    }
 
     auto res = std::make_unique<http::response<http::string_body>>(http::status::method_not_allowed, request.version());
     res->set(http::field::content_type, "text/plain");
-    res->set(http::field::allow, "POST, GET, PUT");
+    res->set(http::field::allow, "POST, GET, PUT, DELETE");
     res->body() = "Method not supported";
     res->prepare_payload();
     return res;

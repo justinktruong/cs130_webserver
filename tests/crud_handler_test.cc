@@ -33,6 +33,35 @@ static http::request<http::string_body> make_put(const std::string& target, cons
     return req;
 }
 
+// Helper to build a DELETE request
+static http::request<http::string_body> make_delete(const std::string& target) {
+    http::request<http::string_body> req;
+    req.method(http::verb::delete_);
+    req.target(target);
+    req.version(11);
+    req.set(http::field::host, "localhost");
+    req.prepare_payload();
+    return req;
+}
+
+// Extract numeric id from {"id": N}
+static std::string extract_id(const std::string& body) {
+    size_t pos = body.find("{\"id\": ");
+    if (pos == std::string::npos) {
+        return "";
+    }
+    size_t start = pos + 7;
+    size_t end = body.find('}', start);
+    if (end == std::string::npos) {
+        return "";
+    }
+    std::string id = body.substr(start, end - start);
+    id.erase(0, id.find_first_not_of(' '));
+    if (!id.empty()) {
+        id.erase(id.find_last_not_of(' ') + 1);
+    }
+    return id;
+}
 class CRUDHandlerCreateFixture : public ::testing::Test {
 protected:
     std::string temp_root;
@@ -116,15 +145,8 @@ TEST_F(CRUDHandlerCreateFixture, UpdateExistingEntityReturns200) {
     ASSERT_EQ(create_res->result(), http::status::created);
     
     // Extract the ID from the response
-    std::string body = create_res->body();
-    size_t pos = body.find("{\"id\": ");
-    ASSERT_NE(pos, std::string::npos);
-    size_t start = pos + 7;
-    size_t end = body.find('}', start);
-    ASSERT_NE(end, std::string::npos);
-    std::string id_str = body.substr(start, end - start);
-    id_str.erase(0, id_str.find_first_not_of(' '));
-    id_str.erase(id_str.find_last_not_of(' ') + 1);
+    std::string id_str = extract_id(create_res->body());
+    ASSERT_FALSE(id_str.empty());
     
     // Now update it
     auto update_req = make_put("/api/Books/" + id_str, "{\"title\":\"Updated\"}");
@@ -172,13 +194,8 @@ TEST_F(CRUDHandlerCreateFixture, UpdateModifiesFileContent) {
     ASSERT_EQ(create_res->result(), http::status::created);
     
     // Extract ID
-    std::string body = create_res->body();
-    size_t pos = body.find("{\"id\": ");
-    size_t start = pos + 7;
-    size_t end = body.find('}', start);
-    std::string id_str = body.substr(start, end - start);
-    id_str.erase(0, id_str.find_first_not_of(' '));
-    id_str.erase(id_str.find_last_not_of(' ') + 1);
+    std::string id_str = extract_id(create_res->body());
+    ASSERT_FALSE(id_str.empty());
     
     // Update with new content
     auto update_req = make_put("/api/Items/" + id_str, "{\"value\":\"new\"}");
@@ -191,4 +208,54 @@ TEST_F(CRUDHandlerCreateFixture, UpdateModifiesFileContent) {
     std::string content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
     ASSERT_EQ(content, "{\"value\":\"new\"}");
     ASSERT_NE(content, "{\"value\":\"old\"}");
+}
+
+// Test deleting existing entity removes file and returns 200
+TEST_F(CRUDHandlerCreateFixture, DeleteExistingEntityReturns200) {
+    auto create_req = make_post("/api/Games", "{\"name\":\"Chess\"}");
+    auto create_res = handler->handle_request(create_req);
+    ASSERT_EQ(create_res->result(), http::status::created);
+
+    std::string id_str = extract_id(create_res->body());
+    ASSERT_FALSE(id_str.empty());
+
+    fs::path file_path = fs::path(temp_root) / "Games" / id_str;
+    ASSERT_TRUE(fs::exists(file_path));
+
+    auto delete_req = make_delete("/api/Games/" + id_str);
+    auto delete_res = handler->handle_request(delete_req);
+    ASSERT_EQ(delete_res->result(), http::status::ok);
+    ASSERT_EQ((*delete_res)[http::field::content_type], "application/json");
+    ASSERT_FALSE(fs::exists(file_path));
+}
+
+// Test deleting non-existent entity returns 404
+TEST_F(CRUDHandlerCreateFixture, DeleteNonExistentEntityReturns404) {
+    auto delete_req = make_delete("/api/Games/999");
+    auto delete_res = handler->handle_request(delete_req);
+    ASSERT_EQ(delete_res->result(), http::status::not_found);
+    ASSERT_EQ(delete_res->body(), "Not found");
+}
+
+// Test delete with invalid entity name returns specific error
+TEST_F(CRUDHandlerCreateFixture, DeleteInvalidEntityNameReturnsSpecificError) {
+    auto delete_req = make_delete("/api/Invalid/Name/1");
+    auto delete_res = handler->handle_request(delete_req);
+    ASSERT_EQ(delete_res->result(), http::status::bad_request);
+    ASSERT_EQ(delete_res->body(), "Invalid entity name");
+}
+
+// Test delete with invalid id returns specific error
+TEST_F(CRUDHandlerCreateFixture, DeleteInvalidIdReturnsSpecificError) {
+    auto delete_req = make_delete("/api/Games/abc");
+    auto delete_res = handler->handle_request(delete_req);
+    ASSERT_EQ(delete_res->result(), http::status::bad_request);
+    ASSERT_EQ(delete_res->body(), "Invalid id");
+}
+
+// Test delete requires entity and id path segments
+TEST_F(CRUDHandlerCreateFixture, DeleteMissingIdReturnsBadRequest) {
+    auto delete_req = make_delete("/api/Games");
+    auto delete_res = handler->handle_request(delete_req);
+    ASSERT_EQ(delete_res->result(), http::status::bad_request);
 }
