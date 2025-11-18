@@ -1,4 +1,5 @@
 #include "CRUDHandler.h"
+#include "FileSystem.h"
 #include <boost/log/trivial.hpp>
 #include <filesystem>
 #include <fstream>
@@ -14,8 +15,8 @@ namespace http = boost::beast::http;
 // Global mutex to protect ID generation (simple approach for file-based store)
 static std::mutex g_crud_id_mutex;
 
-CRUDHandler::CRUDHandler(const std::string& data_root, const std::string& api_prefix)
-    : data_root_(data_root), api_prefix_(api_prefix) {}
+CRUDHandler::CRUDHandler(const std::string& data_root, const std::string& api_prefix, std::shared_ptr<IFileSystem> fs)
+    : data_root_(data_root), api_prefix_(api_prefix), fs_(std::move(fs)) {}
 
 std::unique_ptr<RequestHandler> CRUDHandler::create_handler(const HandlerArguments& args) {
     // Expect arguments: handler CRUDHandler, data_path <root>, location <prefix>
@@ -30,7 +31,7 @@ std::unique_ptr<RequestHandler> CRUDHandler::create_handler(const HandlerArgumen
         prefix = pit->second; // already normalized by config parser
     }
     BOOST_LOG_TRIVIAL(info) << "FACTORY: Created CRUDHandler root='" << data_path << "' prefix='" << prefix << "'";
-    return std::make_unique<CRUDHandler>(data_path, prefix);
+    return std::make_unique<CRUDHandler>(data_path, prefix, std::make_shared<RealFileSystem>());
 }
 
 bool CRUDHandler::is_valid_entity(const std::string& name) const {
@@ -64,7 +65,7 @@ CRUDHandler::handle_create(const std::string& entity, const http::request<http::
     fs::path entity_dir = fs::path(data_root_) / entity;
 
     std::error_code ec;
-    fs::create_directories(entity_dir, ec);
+    fs_->create_directories(entity_dir, ec);
     if (ec) {
         res->result(http::status::internal_server_error);
         res->set(http::field::content_type, "text/plain");
@@ -78,10 +79,10 @@ CRUDHandler::handle_create(const std::string& entity, const http::request<http::
         std::lock_guard<std::mutex> lock(g_crud_id_mutex);
         // Find max numeric filename and increment
         uint64_t max_id = 0;
-        for (auto& entry : fs::directory_iterator(entity_dir, ec)) {
+        for (const auto& path : fs_->list_directory(entity_dir, ec)) {
             if (ec) break; // ignore errors silently
-            if (!entry.is_regular_file()) continue;
-            std::string fname = entry.path().filename().string();
+            if (!fs_->is_regular_file(path, ec)) continue;
+            std::string fname = path.filename().string();
             bool all_digits = !fname.empty() && std::all_of(fname.begin(), fname.end(), [](unsigned char c){ return std::isdigit(c); });
             if (all_digits) {
                 try {
@@ -92,16 +93,15 @@ CRUDHandler::handle_create(const std::string& entity, const http::request<http::
         }
         new_id = max_id + 1;
         fs::path file_path = entity_dir / std::to_string(new_id);
-        std::ofstream ofs(file_path);
-        if (!ofs.good()) {
+        auto ofs = fs_->open_for_write(file_path);
+        if (!ofs) {
             res->result(http::status::internal_server_error);
             res->set(http::field::content_type, "text/plain");
             res->body() = "Failed to open file for writing";
             res->prepare_payload();
             return res;
         }
-        ofs << request.body();
-        ofs.close();
+        *ofs << request.body();
     }
 
     res->result(http::status::created);
@@ -128,7 +128,7 @@ CRUDHandler::handle_list(const std::string& entity,
 
     fs::path entity_dir = fs::path(data_root_) / entity;
 
-    if (!fs::exists(entity_dir)) {
+    if (!fs_->exists(entity_dir)) {
         // Return empty array if directory doesn't exist
         res->result(http::status::ok);
         res->set(http::field::content_type, "application/json");
@@ -139,10 +139,10 @@ CRUDHandler::handle_list(const std::string& entity,
 
     std::vector<std::string> ids;
     std::error_code ec;
-    for (auto& entry : fs::directory_iterator(entity_dir, ec)) {
+    for (const auto& path : fs_->list_directory(entity_dir, ec)) {
         if (ec) break;
-        if (!entry.is_regular_file()) continue;
-        std::string fname = entry.path().filename().string();
+        if (!fs_->is_regular_file(path, ec)) continue;
+        std::string fname = path.filename().string();
         // Only include files with numeric names (valid IDs)
         if (!fname.empty() &&
             std::all_of(fname.begin(), fname.end(),
@@ -192,15 +192,15 @@ CRUDHandler::handle_retrieve(const std::string& entity, const std::string& id, c
     }
 
     fs::path file_path = fs::path(data_root_) / entity / id;
-    std::ifstream ifs(file_path);
-    if (!ifs.good()) {
+    auto ifs = fs_->open_for_read(file_path);
+    if (!ifs) {
         res->result(http::status::not_found);
         res->set(http::field::content_type, "text/plain");
         res->body() = "Not found";
         res->prepare_payload();
         return res;
     }
-    std::string content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+    std::string content((std::istreambuf_iterator<char>(*ifs)), std::istreambuf_iterator<char>());
     res->result(http::status::ok);
     res->set(http::field::content_type, "application/json");
     res->body() = content;
@@ -233,7 +233,7 @@ CRUDHandler::handle_update(const std::string& entity, const std::string& id, con
     fs::path file_path = fs::path(data_root_) / entity / id;
     
     // Only update if file exists, return 404 if it doesn't
-    if (!fs::exists(file_path)) {
+    if (!fs_->exists(file_path)) {
         res->result(http::status::not_found);
         res->set(http::field::content_type, "text/plain");
         res->body() = "Not found";
@@ -241,16 +241,15 @@ CRUDHandler::handle_update(const std::string& entity, const std::string& id, con
         return res;
     }
     
-    std::ofstream ofs(file_path);
-    if (!ofs.good()) {
+    auto ofs = fs_->open_for_write(file_path);
+    if (!ofs) {
         res->result(http::status::internal_server_error);
         res->set(http::field::content_type, "text/plain");
         res->body() = "Failed to open file for writing";
         res->prepare_payload();
         return res;
     }
-    ofs << request.body();
-    ofs.close();
+    *ofs << request.body();
 
     res->result(http::status::ok);
     res->set(http::field::content_type, "application/json");
@@ -283,7 +282,7 @@ CRUDHandler::handle_delete(const std::string& entity, const std::string& id, con
 
     fs::path file_path = fs::path(data_root_) / entity / id;
 
-    if (!fs::exists(file_path)) {
+    if (!fs_->exists(file_path)) {
         res->result(http::status::not_found);
         res->set(http::field::content_type, "text/plain");
         res->body() = "Not found";
@@ -292,7 +291,7 @@ CRUDHandler::handle_delete(const std::string& entity, const std::string& id, con
     }
 
     std::error_code ec;
-    bool removed = fs::remove(file_path, ec);
+    bool removed = fs_->remove(file_path, ec);
     if (!removed || ec) {
         res->result(http::status::internal_server_error);
         res->set(http::field::content_type, "text/plain");

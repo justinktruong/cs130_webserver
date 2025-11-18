@@ -1,8 +1,8 @@
 #include <gtest/gtest.h>
 #include <boost/beast/http.hpp>
-#include <filesystem>
-#include <fstream>
 #include "CRUDHandler.h"
+#include "FakeFileSystem.h"
+#include <memory>
 
 namespace http = boost::beast::http;
 namespace fs = std::filesystem;
@@ -64,20 +64,17 @@ static std::string extract_id(const std::string& body) {
 }
 class CRUDHandlerCreateFixture : public ::testing::Test {
 protected:
-    std::string temp_root;
+    std::string data_root_ = "/crud_data";
+    std::shared_ptr<FakeFileSystem> fs_;
     std::unique_ptr<RequestHandler> handler; // built via factory method
 
     void SetUp() override {
-        // Use a unique temp directory for each test run
-        temp_root = (fs::temp_directory_path() / fs::path("crud_test_root_" + std::to_string(std::rand()))).string();
-        fs::create_directories(temp_root);
-        HandlerArguments args{{"data_path", temp_root}, {"location", "/api"}};
-        handler = CRUDHandler::create_handler(args);
+        fs_ = std::make_shared<FakeFileSystem>();
+        handler = std::make_unique<CRUDHandler>(data_root_, "/api", fs_);
     }
 
     void TearDown() override {
-        std::error_code ec;
-        fs::remove_all(temp_root, ec); // cleanup
+        // No-op, FakeFileSystem cleans up automatically
     }
 };
 
@@ -97,20 +94,11 @@ TEST_F(CRUDHandlerCreateFixture, FileCreatedWithSequentialId) {
     auto request1 = make_post("/api/Books", "{\"title\":\"A\"}");
     auto response1 = handler->handle_request(request1);
     ASSERT_EQ(response1->result(), http::status::created);
-    std::string body1 = response1->body();
-    // Extract id number
-    size_t pos = body1.find("{\"id\": ");
-    ASSERT_NE(pos, std::string::npos);
-    size_t start = pos + 7; // length of {"id": 
-    size_t end = body1.find('}', start);
-    ASSERT_NE(end, std::string::npos);
-    std::string id_str = body1.substr(start, end - start);
-    // Trim spaces
-    id_str.erase(0, id_str.find_first_not_of(' '));
-    id_str.erase(id_str.find_last_not_of(' ') + 1);
+    std::string id_str = extract_id(response1->body());
     ASSERT_EQ(id_str, "1");
-    fs::path expected_file = fs::path(temp_root) / "Books" / id_str;
-    ASSERT_TRUE(fs::exists(expected_file));
+    fs::path expected_file = fs::path(data_root_) / "Books" / id_str;
+    std::error_code ec;
+    ASSERT_TRUE(fs_->is_regular_file(expected_file, ec));
 }
 
 // Test invalid method returns 405
@@ -140,25 +128,20 @@ TEST_F(CRUDHandlerCreateFixture, MissingEntityNameRejected) {
 // Test successful update of existing entity returns 200 OK
 TEST_F(CRUDHandlerCreateFixture, UpdateExistingEntityReturns200) {
     // First create an entity
-    auto create_req = make_post("/api/Books", "{\"title\":\"Original\"}");
-    auto create_res = handler->handle_request(create_req);
-    ASSERT_EQ(create_res->result(), http::status::created);
-    
-    // Extract the ID from the response
-    std::string id_str = extract_id(create_res->body());
-    ASSERT_FALSE(id_str.empty());
+    std::string id_str = "1";
+    fs::path file_path = fs::path(data_root_) / "Books" / id_str;
+    fs_->add_file(file_path, "{\"title\":\"Original\"}");
     
     // Now update it
     auto update_req = make_put("/api/Books/" + id_str, "{\"title\":\"Updated\"}");
     auto update_res = handler->handle_request(update_req);
     ASSERT_EQ(update_res->result(), http::status::ok);
     ASSERT_EQ((*update_res)[http::field::content_type], "application/json");
-    
+
     // Verify the file was actually updated
-    fs::path file_path = fs::path(temp_root) / "Books" / id_str;
-    ASSERT_TRUE(fs::exists(file_path));
-    std::ifstream ifs(file_path);
-    std::string content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+    auto ifs = fs_->open_for_read(file_path);
+    ASSERT_NE(ifs, nullptr);
+    std::string content((std::istreambuf_iterator<char>(*ifs)), std::istreambuf_iterator<char>());
     ASSERT_EQ(content, "{\"title\":\"Updated\"}");
 }
 
@@ -189,13 +172,9 @@ TEST_F(CRUDHandlerCreateFixture, UpdateInvalidIdReturnsSpecificError) {
 // Test update actually modifies file content
 TEST_F(CRUDHandlerCreateFixture, UpdateModifiesFileContent) {
     // Create entity
-    auto create_req = make_post("/api/Items", "{\"value\":\"old\"}");
-    auto create_res = handler->handle_request(create_req);
-    ASSERT_EQ(create_res->result(), http::status::created);
-    
-    // Extract ID
-    std::string id_str = extract_id(create_res->body());
-    ASSERT_FALSE(id_str.empty());
+    std::string id_str = "1";
+    fs::path file_path = fs::path(data_root_) / "Items" / id_str;
+    fs_->add_file(file_path, "{\"value\":\"old\"}");
     
     // Update with new content
     auto update_req = make_put("/api/Items/" + id_str, "{\"value\":\"new\"}");
@@ -203,9 +182,8 @@ TEST_F(CRUDHandlerCreateFixture, UpdateModifiesFileContent) {
     ASSERT_EQ(update_res->result(), http::status::ok);
     
     // Verify content changed
-    fs::path file_path = fs::path(temp_root) / "Items" / id_str;
-    std::ifstream ifs(file_path);
-    std::string content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+    auto ifs = fs_->open_for_read(file_path);
+    std::string content((std::istreambuf_iterator<char>(*ifs)), std::istreambuf_iterator<char>());
     ASSERT_EQ(content, "{\"value\":\"new\"}");
     ASSERT_NE(content, "{\"value\":\"old\"}");
 }
@@ -213,20 +191,17 @@ TEST_F(CRUDHandlerCreateFixture, UpdateModifiesFileContent) {
 // Test deleting existing entity removes file and returns 200
 TEST_F(CRUDHandlerCreateFixture, DeleteExistingEntityReturns200) {
     auto create_req = make_post("/api/Games", "{\"name\":\"Chess\"}");
-    auto create_res = handler->handle_request(create_req);
-    ASSERT_EQ(create_res->result(), http::status::created);
-
-    std::string id_str = extract_id(create_res->body());
-    ASSERT_FALSE(id_str.empty());
-
-    fs::path file_path = fs::path(temp_root) / "Games" / id_str;
-    ASSERT_TRUE(fs::exists(file_path));
+    handler->handle_request(create_req);
+    std::string id_str = "1";
+    fs::path file_path = fs::path(data_root_) / "Games" / id_str;
+    std::error_code ec;
+    ASSERT_TRUE(fs_->exists(file_path));
 
     auto delete_req = make_delete("/api/Games/" + id_str);
     auto delete_res = handler->handle_request(delete_req);
     ASSERT_EQ(delete_res->result(), http::status::ok);
     ASSERT_EQ((*delete_res)[http::field::content_type], "application/json");
-    ASSERT_FALSE(fs::exists(file_path));
+    ASSERT_FALSE(fs_->exists(file_path));
 }
 
 // Test deleting non-existent entity returns 404

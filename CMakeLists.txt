@@ -76,6 +76,7 @@ add_executable(request_handler_factory_test tests/request_handler_factory_test.c
 target_link_libraries(request_handler_factory_test request_handler_factory default_handler gtest_main logger Boost::log_setup Boost::log)
 add_executable(crud_handler_test tests/crud_handler_test.cc)
 target_link_libraries(crud_handler_test crud_handler gtest_main logger Boost::log_setup Boost::log)
+target_include_directories(crud_handler_test PRIVATE tests/include)
 
 # Update with test binary
 gtest_discover_tests(config_parser_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
