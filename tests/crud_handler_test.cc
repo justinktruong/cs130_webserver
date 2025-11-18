@@ -62,7 +62,19 @@ static std::string extract_id(const std::string& body) {
     }
     return id;
 }
-class CRUDHandlerCreateFixture : public ::testing::Test {
+
+// Helper to build a GET request
+static http::request<http::string_body> make_get(const std::string& target) {
+    http::request<http::string_body> req;
+    req.method(http::verb::get);
+    req.target(target);
+    req.version(11);
+    req.set(http::field::host, "localhost");
+    req.prepare_payload();
+    return req;
+}
+
+class CRUDHandlerTest : public ::testing::Test {
 protected:
     std::string data_root_ = "/crud_data";
     std::shared_ptr<FakeFileSystem> fs_;
@@ -79,7 +91,7 @@ protected:
 };
 
 // Test successful creation returns 201 and JSON id
-TEST_F(CRUDHandlerCreateFixture, CreateReturns201AndIdJSON) {
+TEST_F(CRUDHandlerTest, CreateReturns201AndIdJSON) {
     auto request = make_post("/api/Shoes", "{\"color\":\"red\"}");
     auto response = handler->handle_request(request);
     ASSERT_EQ(response->result(), http::status::created);
@@ -90,7 +102,7 @@ TEST_F(CRUDHandlerCreateFixture, CreateReturns201AndIdJSON) {
 }
 
 // Test that file actually written and ID is numeric and starts at 1
-TEST_F(CRUDHandlerCreateFixture, FileCreatedWithSequentialId) {
+TEST_F(CRUDHandlerTest, FileCreatedWithSequentialId) {
     auto request1 = make_post("/api/Books", "{\"title\":\"A\"}");
     auto response1 = handler->handle_request(request1);
     ASSERT_EQ(response1->result(), http::status::created);
@@ -102,7 +114,7 @@ TEST_F(CRUDHandlerCreateFixture, FileCreatedWithSequentialId) {
 }
 
 // Test invalid method returns 405
-TEST_F(CRUDHandlerCreateFixture, NonPostReturns405) {
+TEST_F(CRUDHandlerTest, NonPostReturns405) {
     http::request<http::string_body> bad_req;
     bad_req.method(http::verb::patch); // PATCH is not supported (only POST, GET, PUT, DELETE are)
     bad_req.target("/api/Shoes");
@@ -112,21 +124,21 @@ TEST_F(CRUDHandlerCreateFixture, NonPostReturns405) {
 }
 
 // Test invalid entity name rejected
-TEST_F(CRUDHandlerCreateFixture, InvalidEntityNameRejected) {
+TEST_F(CRUDHandlerTest, InvalidEntityNameRejected) {
     auto request = make_post("/api/Bad/Name", "{}"); // contains slash beyond prefix+entity
     auto response = handler->handle_request(request);
     ASSERT_EQ(response->result(), http::status::bad_request);
 }
 
 // Test missing entity name (POST directly to prefix)
-TEST_F(CRUDHandlerCreateFixture, MissingEntityNameRejected) {
+TEST_F(CRUDHandlerTest, MissingEntityNameRejected) {
     auto request = make_post("/api", "{}");
     auto response = handler->handle_request(request);
     ASSERT_EQ(response->result(), http::status::bad_request);
 }
 
 // Test successful update of existing entity returns 200 OK
-TEST_F(CRUDHandlerCreateFixture, UpdateExistingEntityReturns200) {
+TEST_F(CRUDHandlerTest, UpdateExistingEntityReturns200) {
     // First create an entity
     std::string id_str = "1";
     fs::path file_path = fs::path(data_root_) / "Books" / id_str;
@@ -146,7 +158,7 @@ TEST_F(CRUDHandlerCreateFixture, UpdateExistingEntityReturns200) {
 }
 
 // Test update of non-existent entity returns 404
-TEST_F(CRUDHandlerCreateFixture, UpdateNonExistentEntityReturns404) {
+TEST_F(CRUDHandlerTest, UpdateNonExistentEntityReturns404) {
     auto request = make_put("/api/Books/999", "{\"title\":\"DoesNotExist\"}");
     auto response = handler->handle_request(request);
     ASSERT_EQ(response->result(), http::status::not_found);
@@ -154,7 +166,7 @@ TEST_F(CRUDHandlerCreateFixture, UpdateNonExistentEntityReturns404) {
 }
 
 // Test update with invalid entity name returns specific error
-TEST_F(CRUDHandlerCreateFixture, UpdateInvalidEntityNameReturnsSpecificError) {
+TEST_F(CRUDHandlerTest, UpdateInvalidEntityNameReturnsSpecificError) {
     auto request = make_put("/api/Invalid/Name/1", "{}");
     auto response = handler->handle_request(request);
     ASSERT_EQ(response->result(), http::status::bad_request);
@@ -162,7 +174,7 @@ TEST_F(CRUDHandlerCreateFixture, UpdateInvalidEntityNameReturnsSpecificError) {
 }
 
 // Test update with invalid id returns specific error
-TEST_F(CRUDHandlerCreateFixture, UpdateInvalidIdReturnsSpecificError) {
+TEST_F(CRUDHandlerTest, UpdateInvalidIdReturnsSpecificError) {
     auto request = make_put("/api/Books/abc", "{}");
     auto response = handler->handle_request(request);
     ASSERT_EQ(response->result(), http::status::bad_request);
@@ -170,7 +182,7 @@ TEST_F(CRUDHandlerCreateFixture, UpdateInvalidIdReturnsSpecificError) {
 }
 
 // Test update actually modifies file content
-TEST_F(CRUDHandlerCreateFixture, UpdateModifiesFileContent) {
+TEST_F(CRUDHandlerTest, UpdateModifiesFileContent) {
     // Create entity
     std::string id_str = "1";
     fs::path file_path = fs::path(data_root_) / "Items" / id_str;
@@ -189,7 +201,7 @@ TEST_F(CRUDHandlerCreateFixture, UpdateModifiesFileContent) {
 }
 
 // Test deleting existing entity removes file and returns 200
-TEST_F(CRUDHandlerCreateFixture, DeleteExistingEntityReturns200) {
+TEST_F(CRUDHandlerTest, DeleteExistingEntityReturns200) {
     auto create_req = make_post("/api/Games", "{\"name\":\"Chess\"}");
     handler->handle_request(create_req);
     std::string id_str = "1";
@@ -205,7 +217,7 @@ TEST_F(CRUDHandlerCreateFixture, DeleteExistingEntityReturns200) {
 }
 
 // Test deleting non-existent entity returns 404
-TEST_F(CRUDHandlerCreateFixture, DeleteNonExistentEntityReturns404) {
+TEST_F(CRUDHandlerTest, DeleteNonExistentEntityReturns404) {
     auto delete_req = make_delete("/api/Games/999");
     auto delete_res = handler->handle_request(delete_req);
     ASSERT_EQ(delete_res->result(), http::status::not_found);
@@ -213,7 +225,7 @@ TEST_F(CRUDHandlerCreateFixture, DeleteNonExistentEntityReturns404) {
 }
 
 // Test delete with invalid entity name returns specific error
-TEST_F(CRUDHandlerCreateFixture, DeleteInvalidEntityNameReturnsSpecificError) {
+TEST_F(CRUDHandlerTest, DeleteInvalidEntityNameReturnsSpecificError) {
     auto delete_req = make_delete("/api/Invalid/Name/1");
     auto delete_res = handler->handle_request(delete_req);
     ASSERT_EQ(delete_res->result(), http::status::bad_request);
@@ -221,7 +233,7 @@ TEST_F(CRUDHandlerCreateFixture, DeleteInvalidEntityNameReturnsSpecificError) {
 }
 
 // Test delete with invalid id returns specific error
-TEST_F(CRUDHandlerCreateFixture, DeleteInvalidIdReturnsSpecificError) {
+TEST_F(CRUDHandlerTest, DeleteInvalidIdReturnsSpecificError) {
     auto delete_req = make_delete("/api/Games/abc");
     auto delete_res = handler->handle_request(delete_req);
     ASSERT_EQ(delete_res->result(), http::status::bad_request);
@@ -229,10 +241,26 @@ TEST_F(CRUDHandlerCreateFixture, DeleteInvalidIdReturnsSpecificError) {
 }
 
 // Test delete requires entity and id path segments
-TEST_F(CRUDHandlerCreateFixture, DeleteMissingIdReturnsBadRequest) {
+TEST_F(CRUDHandlerTest, DeleteMissingIdReturnsBadRequest) {
     auto delete_req = make_delete("/api/Games");
     auto delete_res = handler->handle_request(delete_req);
     ASSERT_EQ(delete_res->result(), http::status::bad_request);
+}
+
+// Test retrieve with invalid entity name returns specific error
+TEST_F(CRUDHandlerTest, RetrieveInvalidEntityNameReturnsSpecificError) {
+    auto request = make_get("/api/Invalid-Entity!/1");
+    auto response = handler->handle_request(request);
+    ASSERT_EQ(response->result(), http::status::bad_request);
+    ASSERT_EQ(response->body(), "Invalid entity name");
+}
+
+// Test retrieve with invalid id returns specific error
+TEST_F(CRUDHandlerTest, RetrieveInvalidIdReturnsSpecificError) {
+    auto request = make_get("/api/Books/not-a-number");
+    auto response = handler->handle_request(request);
+    ASSERT_EQ(response->result(), http::status::bad_request);
+    ASSERT_EQ(response->body(), "Invalid id");
 }
 
 // New Fixture for payload size tests

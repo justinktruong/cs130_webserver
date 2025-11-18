@@ -188,10 +188,17 @@ CRUDHandler::handle_retrieve(const std::string& entity, const std::string& id, c
     auto res = std::make_unique<http::response<http::string_body>>();
     res->version(request.version());
 
-    if (!is_valid_entity(entity) || !is_valid_id(id)) {
+    if (!is_valid_entity(entity)) {
         res->result(http::status::bad_request);
         res->set(http::field::content_type, "text/plain");
-        res->body() = "Invalid entity or id";
+        res->body() = "Invalid entity name";
+        res->prepare_payload();
+        return res;
+    }
+    if (!is_valid_id(id)) {
+        res->result(http::status::bad_request);
+        res->set(http::field::content_type, "text/plain");
+        res->body() = "Invalid id";
         res->prepare_payload();
         return res;
     }
