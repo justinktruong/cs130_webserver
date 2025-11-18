@@ -7,6 +7,7 @@
 #include <map>
 #include <string>
 #include <memory>
+#include <cstddef>
 
 namespace http = boost::beast::http;
 using HandlerArguments = std::map<std::string, std::string>;
@@ -19,7 +20,7 @@ using HandlerArguments = std::map<std::string, std::string>;
 // DELETE /<location>/<Entity>/<ID>   - Delete entity by ID
 class CRUDHandler : public RequestHandler {
 public:
-    explicit CRUDHandler(const std::string& data_root, const std::string& api_prefix, std::shared_ptr<IFileSystem> fs);
+    explicit CRUDHandler(const std::string& data_root, const std::string& api_prefix, std::shared_ptr<IFileSystem> fs, size_t max_payload_size = 1024 * 1024);
     std::unique_ptr<http::response<http::string_body>> handle_request(const http::request<http::string_body>& request) override;
 
     static std::unique_ptr<RequestHandler> create_handler(const HandlerArguments& args);
@@ -28,6 +29,7 @@ private:
     std::string data_root_;
     std::string api_prefix_; // Normalized location prefix from config (e.g. /api)
     std::shared_ptr<IFileSystem> fs_;
+    size_t max_payload_size_;
 
     bool is_valid_entity(const std::string& name) const;
     bool is_valid_id(const std::string& id) const;

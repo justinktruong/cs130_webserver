@@ -15,8 +15,8 @@ namespace http = boost::beast::http;
 // Global mutex to protect ID generation (simple approach for file-based store)
 static std::mutex g_crud_id_mutex;
 
-CRUDHandler::CRUDHandler(const std::string& data_root, const std::string& api_prefix, std::shared_ptr<IFileSystem> fs)
-    : data_root_(data_root), api_prefix_(api_prefix), fs_(std::move(fs)) {}
+CRUDHandler::CRUDHandler(const std::string& data_root, const std::string& api_prefix, std::shared_ptr<IFileSystem> fs, size_t max_payload_size)
+    : data_root_(data_root), api_prefix_(api_prefix), fs_(std::move(fs)), max_payload_size_(max_payload_size) {}
 
 std::unique_ptr<RequestHandler> CRUDHandler::create_handler(const HandlerArguments& args) {
     // Expect arguments: handler CRUDHandler, data_path <root>, location <prefix>
@@ -345,6 +345,13 @@ CRUDHandler::handle_request(const http::request<http::string_body>& request) {
     }
 
     if (request.method() == http::verb::post) {
+        if (request.body().size() > max_payload_size_) {
+            auto res = std::make_unique<http::response<http::string_body>>(http::status::payload_too_large, request.version());
+            res->set(http::field::content_type, "text/plain");
+            res->body() = "Payload too large";
+            res->prepare_payload();
+            return res;
+        }
         if (parts.size() != 1) {
             auto res = std::make_unique<http::response<http::string_body>>(http::status::bad_request, request.version());
             res->set(http::field::content_type, "text/plain");
@@ -371,6 +378,13 @@ CRUDHandler::handle_request(const http::request<http::string_body>& request) {
         }
     }
     else if (request.method() == http::verb::put) {
+        if (request.body().size() > max_payload_size_) {
+            auto res = std::make_unique<http::response<http::string_body>>(http::status::payload_too_large, request.version());
+            res->set(http::field::content_type, "text/plain");
+            res->body() = "Payload too large";
+            res->prepare_payload();
+            return res;
+        }
         // Check entity validity first (before path structure validation)
         // For consistency, return "Invalid entity name" whenever we detect an invalid entity name
         // If parts.size() > 2, the entity name must contain '/' which is invalid

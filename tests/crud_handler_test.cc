@@ -234,3 +234,47 @@ TEST_F(CRUDHandlerCreateFixture, DeleteMissingIdReturnsBadRequest) {
     auto delete_res = handler->handle_request(delete_req);
     ASSERT_EQ(delete_res->result(), http::status::bad_request);
 }
+
+// New Fixture for payload size tests
+class CRUDHandlerPayloadLimitTest : public ::testing::Test {
+protected:
+    std::string data_root_ = "/crud_data";
+    std::shared_ptr<FakeFileSystem> fs_;
+    std::unique_ptr<RequestHandler> handler_with_limit;
+    static constexpr size_t PAYLOAD_LIMIT = 10; // A small limit for testing
+
+    void SetUp() override {
+        fs_ = std::make_shared<FakeFileSystem>();
+        // Instantiate handler directly with a small payload limit
+        handler_with_limit = std::make_unique<CRUDHandler>(data_root_, "/api", fs_, PAYLOAD_LIMIT);
+    }
+};
+
+// Test POST with payload over the limit
+TEST_F(CRUDHandlerPayloadLimitTest, PostPayloadTooLarge) {
+    std::string large_body(PAYLOAD_LIMIT + 1, 'a');
+    auto request = make_post("/api/Items", large_body);
+    auto response = handler_with_limit->handle_request(request);
+    ASSERT_EQ(response->result(), http::status::payload_too_large);
+    ASSERT_EQ(response->body(), "Payload too large");
+}
+
+// Test POST with payload at the limit
+TEST_F(CRUDHandlerPayloadLimitTest, PostPayloadAtLimit) {
+    std::string body_at_limit(PAYLOAD_LIMIT, 'a');
+    auto request = make_post("/api/Items", body_at_limit);
+    auto response = handler_with_limit->handle_request(request);
+    ASSERT_EQ(response->result(), http::status::created);
+}
+
+// Test PUT with payload over the limit
+TEST_F(CRUDHandlerPayloadLimitTest, PutPayloadTooLarge) {
+    // Pre-create an entity to update
+    fs_->add_file("/crud_data/Items/1", "{}");
+    
+    std::string large_body(PAYLOAD_LIMIT + 1, 'b');
+    auto request = make_put("/api/Items/1", large_body);
+    auto response = handler_with_limit->handle_request(request);
+    ASSERT_EQ(response->result(), http::status::payload_too_large);
+    ASSERT_EQ(response->body(), "Payload too large");
+}
