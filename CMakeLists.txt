@@ -93,9 +93,16 @@ add_test(
     COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/integration_test.sh
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
+
 add_test(
     NAME static_integration_test
     COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/static_integration_test.sh
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
+add_test(
+    NAME crud_integration_test
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/crud_integration_test.sh
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
