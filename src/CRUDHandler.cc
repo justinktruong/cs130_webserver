@@ -300,17 +300,18 @@ CRUDHandler::handle_delete(const std::string& entity, const std::string& id, con
 
     fs::path file_path = fs::path(data_root_) / entity / id;
 
-    if (!fs_->exists(file_path)) {
+    std::error_code ec;
+    bool removed = fs_->remove(file_path, ec);
+
+    if (ec == std::errc::no_such_file_or_directory) {
         res->result(http::status::not_found);
         res->set(http::field::content_type, "text/plain");
         res->body() = "Not found";
         res->prepare_payload();
         return res;
     }
-
-    std::error_code ec;
-    bool removed = fs_->remove(file_path, ec);
-    if (!removed || ec) {
+    
+    if (!removed || ec) { // Some other error occurred
         res->result(http::status::internal_server_error);
         res->set(http::field::content_type, "text/plain");
         res->body() = "Failed to delete file";
