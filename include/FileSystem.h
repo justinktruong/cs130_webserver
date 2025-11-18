@@ -1,6 +1,7 @@
 #ifndef FILE_SYSTEM_H
 #define FILE_SYSTEM_H
 
+#include <stdexcept>
 #include "IFileSystem.h"
 #include <filesystem>
 #include <fstream>
@@ -38,7 +39,11 @@ public:
     }
 
     std::unique_ptr<std::ostream> open_for_write(const fs::path& p) override {
-        auto stream = std::make_unique<std::ofstream>(p, std::ios::binary);
+        auto stream = std::make_unique<std::ofstream>();
+        // Tell the stream to throw an exception if badbit or failbit is set
+        // This can happen if for example, if file system runs out of space
+        stream->exceptions(std::ofstream::failbit | std::ofstream::badbit);
+        stream->open(p, std::ios::binary);
         if (!stream->good()) {
             return nullptr;
         }

@@ -93,15 +93,20 @@ CRUDHandler::handle_create(const std::string& entity, const http::request<http::
         }
         new_id = max_id + 1;
         fs::path file_path = entity_dir / std::to_string(new_id);
-        auto ofs = fs_->open_for_write(file_path);
-        if (!ofs) {
+        try {
+            auto ofs = fs_->open_for_write(file_path);
+            if (!ofs) {
+                res->result(http::status::internal_server_error);
+                res->set(http::field::content_type, "text/plain");
+                res->body() = "Failed to open file for writing";
+            }
+            *ofs << request.body();
+        } catch (const std::ios_base::failure& e) {
+            BOOST_LOG_TRIVIAL(error) << "CRUDHandler: Filesystem error on create: " << e.what();
             res->result(http::status::internal_server_error);
             res->set(http::field::content_type, "text/plain");
-            res->body() = "Failed to open file for writing";
-            res->prepare_payload();
-            return res;
+            res->body() = "A filesystem error occurred.";
         }
-        *ofs << request.body();
     }
 
     res->result(http::status::created);
@@ -241,16 +246,22 @@ CRUDHandler::handle_update(const std::string& entity, const std::string& id, con
         return res;
     }
     
-    auto ofs = fs_->open_for_write(file_path);
-    if (!ofs) {
+    try {
+        auto ofs = fs_->open_for_write(file_path);
+        if (!ofs) {
+            res->result(http::status::internal_server_error);
+            res->set(http::field::content_type, "text/plain");
+            res->body() = "Failed to open file for writing";
+        }
+        *ofs << request.body();
+    } catch (const std::ios_base::failure& e) {
+        BOOST_LOG_TRIVIAL(error) << "CRUDHandler: Filesystem error on update: " << e.what();
         res->result(http::status::internal_server_error);
         res->set(http::field::content_type, "text/plain");
-        res->body() = "Failed to open file for writing";
-        res->prepare_payload();
-        return res;
+        res->body() = "A filesystem error occurred.";
     }
-    *ofs << request.body();
 
+    
     res->result(http::status::ok);
     res->set(http::field::content_type, "application/json");
     res->body() = std::string("{\"id\": ") + id + "}";
