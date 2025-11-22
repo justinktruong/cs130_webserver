@@ -45,10 +45,11 @@ add_library(default_handler src/DefaultHandler.cc)
 add_library(logger src/logger.cc)
 add_library(request_handler_factory src/RequestHandlerFactory.cc)
 add_library(crud_handler src/CRUDHandler.cc)
+add_library(health_handler src/HealthHandler.cc)
 
 # Update executable name, srcs, and deps
 add_executable(webserver src/server_main.cc)
-target_link_libraries(webserver server session config_parser dispatcher echo_handler static_handler default_handler request_handler_factory crud_handler logger
+target_link_libraries(webserver server session config_parser dispatcher echo_handler static_handler default_handler request_handler_factory crud_handler health_handler logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 target_link_libraries(session dispatcher echo_handler static_handler default_handler logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
@@ -77,6 +78,8 @@ target_link_libraries(request_handler_factory_test request_handler_factory defau
 add_executable(crud_handler_test tests/crud_handler_test.cc)
 target_link_libraries(crud_handler_test crud_handler gtest_main logger Boost::log_setup Boost::log)
 target_include_directories(crud_handler_test PRIVATE tests/include)
+add_executable(health_handler_test tests/health_handler_test.cc)
+target_link_libraries(health_handler_test health_handler gtest_main logger Boost::log_setup Boost::log)
 
 # Update with test binary
 gtest_discover_tests(config_parser_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -88,6 +91,7 @@ gtest_discover_tests(static_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURC
 gtest_discover_tests(default_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(request_handler_factory_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(crud_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+gtest_discover_tests(health_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 
 add_test(
     NAME integration_test
@@ -117,5 +121,5 @@ configure_file(
 
 # Update with target/test targets
 include(cmake/CodeCoverageReportConfig.cmake)
-generate_coverage_report(TARGETS webserver config_parser server session echo_handler dispatcher static_handler default_handler request_handler_factory crud_handler
-                        TESTS config_parser_test server_test session_test echo_handler_test dispatcher_test static_handler_test default_handler_test request_handler_factory_test crud_handler_test)
+generate_coverage_report(TARGETS webserver config_parser server session echo_handler dispatcher static_handler default_handler request_handler_factory crud_handler health_handler
+                        TESTS config_parser_test server_test session_test echo_handler_test dispatcher_test static_handler_test default_handler_test request_handler_factory_test crud_handler_test health_handler_test)

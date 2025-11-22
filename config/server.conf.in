@@ -9,6 +9,10 @@ server {
         handler EchoHandler;
     }
 
+    location /health {
+        handler HealthHandler;
+    }
+
     location /static {
         handler StaticHandler;
         root ../files/;
