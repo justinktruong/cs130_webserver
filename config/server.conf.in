@@ -1,12 +1,12 @@
 server {
     listen 80;
 
-    location /echo { 
-        handler EchoHandler;
-    }
-
     location / { 
         handler DefaultHandler;
+    }
+
+    location /echo { 
+        handler EchoHandler;
     }
 
     location /static {
@@ -17,5 +17,10 @@ server {
     location /static1 {
         handler StaticHandler;
         root ../files1/;
+    }
+
+    location /api { 
+        handler CRUDHandler;
+        data_path ./mnt/storage/crud;
     }
 }
