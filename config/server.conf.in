@@ -23,6 +23,11 @@ server {
         root ../files1/;
     }
 
+    location /sleep {
+        handler SleepHandler;
+        sleep_seconds 5;
+    }
+
     location /api { 
         handler CRUDHandler;
         data_path ./mnt/storage/crud;

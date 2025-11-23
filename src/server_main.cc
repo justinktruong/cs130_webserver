@@ -25,6 +25,7 @@
 #include "DefaultHandler.h"
 #include "CRUDHandler.h"
 #include "HealthHandler.h"
+#include "SleepHandler.h"
 
 using boost::asio::ip::tcp;
 
@@ -92,6 +93,9 @@ int main(int argc, char* argv[])
     factory.register_factory("DefaultHandler", &DefaultHandler::create_handler);
     factory.register_factory("CRUDHandler", &CRUDHandler::create_handler);
     factory.register_factory("HealthHandler", &HealthHandler::create_handler);
+    factory.register_factory("SleepHandler", &SleepHandler::create_handler);
+
+    // Create Dispatcher
 
     auto dispatcher = std::make_shared<Dispatcher>(routing_table, factory);
 
