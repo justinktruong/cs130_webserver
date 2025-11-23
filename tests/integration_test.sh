@@ -69,4 +69,24 @@ else
     exit 1
 fi
 
+# Used ChatGPT to help write this test
+# Test 3: Malformed request returns 400 Bad Request
+echo "Testing malformed request handling..."
+
+# Uses nc to send an invalid header line 
+RAW_RESPONSE=$(
+    printf 'GET /echo HTTP/1.1\r\nHost: localhost\r\nBrokenHeaderWithoutColon\r\n\r\n' \
+    | nc -q 1 localhost 8888 || true
+)
+
+STATUS_LINE=$(printf '%s\n' "$RAW_RESPONSE" | head -n 1)
+STATUS_CODE=$(printf '%s\n' "$STATUS_LINE" | awk '{print $2}')
+
+if [ "$STATUS_CODE" = "400" ]; then
+    echo "Malformed request: PASSED (400 Bad Request)"
+else
+    echo "Malformed request: FAILED (expected 400, got '$STATUS_CODE')"
+    exit 1
+fi
+
 echo "Integration test finished successfully"

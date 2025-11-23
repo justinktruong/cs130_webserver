@@ -47,6 +47,10 @@ server {
     handler CRUDHandler;
     data_path "$DATA_PATH" ;
   }
+
+  location /api2 {
+    handler CRUDHandler;
+  }
 }
 EOF
 
@@ -93,6 +97,19 @@ echo "--- STEP 4: Verifying user $USER_ID is deleted ---"
 VERIFY_CODE=$(curl -s -o /dev/null -w "%{http_code}" ${BASE_URL}/api/users/${USER_ID})
 if [ "$VERIFY_CODE" -ne 404 ]; then echo "FAIL: Expected HTTP 404 after delete, got $VERIFY_CODE"; exit 1; fi
 echo "SUCCESS: Verified entity is no longer retrievable (404 Not Found)."
+
+# 7. Return a 500 Internal Server Error on missing server config arguments
+echo "--- STEP 5: Testing 500 Internal Server Error on missing server config arguments---"
+SERVER_RESPONSE=$(curl -s -w "%{http_code}" -X POST -H "Content-Type: application/json" -d '{"name":"John Doe","email":"john.doe@example.com"}' ${BASE_URL}/api2/users)
+SERVER_HTTP_CODE=${SERVER_RESPONSE: -3}
+
+if [ "$SERVER_HTTP_CODE" -ne 500 ]; then
+    echo "FAIL: Expected HTTP 500 Internal Server Error, but got $SERVER_HTTP_CODE."
+    exit 1
+else
+    echo "SUCCESS: Returned 500 Internal Server for bad server config."
+fi
+
 
 echo -e "\n✅ CRUD INTEGRATION TEST PASSED ✅"
 exit 0

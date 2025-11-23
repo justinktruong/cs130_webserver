@@ -20,18 +20,13 @@ CRUDHandler::CRUDHandler(const std::string& data_root, const std::string& api_pr
 
 std::unique_ptr<RequestHandler> CRUDHandler::create_handler(const HandlerArguments& args) {
     // Expect arguments: handler CRUDHandler, data_path <root>, location <prefix>
-    std::string data_path = "./crud_data";
-    auto it = args.find("data_path");
-    if (it != args.end()) {
-        data_path = it->second;
+    auto data_path_it = args.find("data_path");
+    auto location_it = args.find("location");
+    if (data_path_it == args.end() || location_it == args.end()) {
+        return nullptr;
     }
-    std::string prefix = "/api";
-    auto pit = args.find("location");
-    if (pit != args.end()) {
-        prefix = pit->second; // already normalized by config parser
-    }
-    BOOST_LOG_TRIVIAL(info) << "FACTORY: Created CRUDHandler root='" << data_path << "' prefix='" << prefix << "'";
-    return std::make_unique<CRUDHandler>(data_path, prefix, std::make_shared<RealFileSystem>());
+    BOOST_LOG_TRIVIAL(info) << "FACTORY: Created CRUDHandler root='" << data_path_it->second << "' prefix='" << location_it->second << "'";
+    return std::make_unique<CRUDHandler>(data_path_it->second, location_it->second, std::make_shared<RealFileSystem>());
 }
 
 bool CRUDHandler::is_valid_entity(const std::string& name) const {

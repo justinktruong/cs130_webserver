@@ -43,6 +43,10 @@ location /static1 {
     handler StaticHandler;
     root $TMP_STATIC1;
 }
+
+location /static2 {
+    handler StaticHandler;
+}
 EOF
 
 echo "Wrote config to $TMP_CONFIG"
@@ -159,31 +163,24 @@ echo ""
 # Test 5: 404 for non-existent file
 run_test "404 Not Found" 404 "http://localhost:8890/static/nonexistent.html" "404 Not Found"
 
-# Test 6-7 fails because something is stripping away "../" and any prefixes before it so the request URI becomes "/etc/passwd"
-# Since the URI is now "/etc/passwd", the dispatcher sees no prefix match in the Routing Table and defaults to "/" as the prefix
-# Then, it creates a DefaultHandler and sends a 404 response now.
-
-# Test 6: Directory traversal protection
-# run_test "Directory traversal blocked" 400 "http://localhost:8890/static/../etc/passwd" "400 Bad Request"
-
-# Test 7: Another directory traversal attempt
-# run_test "Directory traversal in middle" 400 "http://localhost:8890/static/test/../../../etc/passwd" "400 Bad Request"
+# Test 6: 500 for bad config file
+run_test "500 Internal Server Error" 500 "http://localhost:8890/static2" "500 Internal Server Error"
 
 echo ""
 echo "=== Path Handling Tests ==="
 echo ""
 
-# Test 8: Query parameters stripped
+# Test 7: Query parameters stripped
 run_test "Query parameters stripped" 200 "http://localhost:8890/static/test.txt?param=value&other=test" "test text file"
 
-# Test 9: Multiple static locations
+# Test 8: Multiple static locations
 run_test "Second static location" 200 "http://localhost:8890/static1/file.txt" "Static1 content"
 
 echo ""
 echo "=== MIME Type Tests ==="
 echo ""
 
-# Test 10-13: Content-Type headers for 4 file types
+# Test 9-12: Content-Type headers for 4 file types
 check_content_type "HTML Content-Type" "http://localhost:8890/static/index.html" "text/html"
 check_content_type "TXT Content-Type" "http://localhost:8890/static/test.txt" "text/plain"
 check_content_type "JPG Content-Type" "http://localhost:8890/static/image.jpg" "image/jpeg"

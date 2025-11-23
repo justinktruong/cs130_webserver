@@ -62,7 +62,7 @@ void session::handle_read(const boost::system::error_code& error, size_t bytes_t
         
         // Send 400 Bad Request Response on invalid requests
         if (parser_error) {
-            BOOST_LOG_TRIVIAL(error) << "Bad request from " << ip_address_ << ": failed to parse request";
+            BOOST_LOG_TRIVIAL(error) << "Malformed request from " << ip_address_ << ": failed to parse request";
             send_400_bad_request_response();
             return;
         }
@@ -83,31 +83,31 @@ void session::handle_read(const boost::system::error_code& error, size_t bytes_t
                                     << " from IP: " << ip_address_;
             std::string uri = request_.target();
             auto handler = dispatcher_->BuildHandler(uri);
-            // If handler is nullptr, then request is not configured in config file
-            if (!handler)
-            {
-                // Log the dispatch failure
-                BOOST_LOG_TRIVIAL(warning) << "Dispatch failure: No handler configured for URI '" << uri << "'";
-                send_400_bad_request_response();
+
+            // If the dispatcher returns nullptr, one of the handlers was not created because the server config file was set up incorrectly
+            if (!handler) {
+                BOOST_LOG_TRIVIAL(error) << "Internal Server Error: server configuration file set up inccorectly";
+                send_500_internal_server_error_response();
                 return;
             }
-                response_ = handler->handle_request(request_);
 
-                // Calculate duration immediately after the handler returns
-                boost::posix_time::ptime end_time = boost::posix_time::microsec_clock::local_time();
-                boost::posix_time::time_duration duration = end_time - start_time;
-                long latency_ms = duration.total_milliseconds();
+            response_ = handler->handle_request(request_);
 
-                // Log the outgoing response status code
-                BOOST_LOG_TRIVIAL(info) << "RESPONSE: " << request_.method_string()
-                                        << " " << request_.target()
-                                        << " -> Status: " << response_->result_int()
-                                        << " | Latency: " << latency_ms << "ms"
-                                        << " | ReqBodyBytes: " << request_.body().size();
+            // Calculate duration immediately after the handler returns
+            boost::posix_time::ptime end_time = boost::posix_time::microsec_clock::local_time();
+            boost::posix_time::time_duration duration = end_time - start_time;
+            long latency_ms = duration.total_milliseconds();
 
-                http::async_write(socket_, *response_,
-                    boost::bind(&session::handle_write, this,
-                    boost::asio::placeholders::error));
+            // Log the outgoing response status code
+            BOOST_LOG_TRIVIAL(info) << "RESPONSE: " << request_.method_string()
+                                    << " " << request_.target()
+                                    << " -> Status: " << response_->result_int()
+                                    << " | Latency: " << latency_ms << "ms"
+                                    << " | ReqBodyBytes: " << request_.body().size();
+
+            http::async_write(socket_, *response_,
+                boost::bind(&session::handle_write, this,
+                boost::asio::placeholders::error));
         }
         else {
             socket_.async_read_some(boost::asio::buffer(data_, max_length),
@@ -151,7 +151,24 @@ void session::send_400_bad_request_response() {
     response_->version(11);
     response_->result(http::status::bad_request);
     response_->set(http::field::content_type, "text/plain");
-    response_->body() = "400 Bad Request\r\n";
+    response_->body() = "400 Bad Request: Malformed HTTP request\r\n";
+    response_->keep_alive(false);
+    response_->prepare_payload();
+
+    http::async_write(socket_, *response_,
+        boost::bind(&session::handle_write, this,
+        boost::asio::placeholders::error));
+}
+
+// Send a 500 Internal Server Error response for malformed requests
+void session::send_500_internal_server_error_response() {
+    BOOST_LOG_TRIVIAL(warning) << "Sending 500 Internal Server Error to " << ip_address_;
+    
+    response_ = std::make_unique<http::response<http::string_body>>();
+    response_->version(11);
+    response_->result(http::status::internal_server_error);
+    response_->set(http::field::content_type, "text/plain");
+    response_->body() = "500 Internal Server Error\r\n";
     response_->keep_alive(false);
     response_->prepare_payload();
 

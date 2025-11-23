@@ -35,6 +35,7 @@ private:
   std::unique_ptr<http::response<http::string_body>> response_;
   std::shared_ptr<const Dispatcher> dispatcher_;
   void send_400_bad_request_response();
+  void send_500_internal_server_error_response();
 };
 
 #endif // SESSION_H  
