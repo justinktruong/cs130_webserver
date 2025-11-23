@@ -18,7 +18,7 @@ public:
 
     // Handles the HTTP request and returns a response with the file content or 404
     std::unique_ptr<http::response<http::string_body>> handle_request( const http::request<http::string_body> &request) override;
-
+    std::string name() const override { return "StaticHandler"; }
     static std::unique_ptr<RequestHandler> create_handler(const HandlerArguments& args);
 
 private:

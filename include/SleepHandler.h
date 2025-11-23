@@ -23,6 +23,7 @@ public:
 
     std::unique_ptr<http::response<http::string_body>> handle_request(
         const http::request<http::string_body>& request) override;
+    std::string name() const override { return "SleepHandler"; }
 
     static std::unique_ptr<RequestHandler> create_handler(const HandlerArguments& args);
 

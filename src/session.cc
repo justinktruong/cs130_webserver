@@ -93,6 +93,13 @@ void session::handle_read(const boost::system::error_code& error, size_t bytes_t
 
             response_ = handler->handle_request(request_);
 
+            // Response metric logging
+            BOOST_LOG_TRIVIAL(info) << "[ResponseMetrics] "
+                      << "handler:" << handler->name() << " "
+                      << "path:" << request_.target() << " "
+                      << "ip:" << ip_address_ << " "
+                      << "response_code:" << response_->result_int();
+
             // Calculate duration immediately after the handler returns
             boost::posix_time::ptime end_time = boost::posix_time::microsec_clock::local_time();
             boost::posix_time::time_duration duration = end_time - start_time;

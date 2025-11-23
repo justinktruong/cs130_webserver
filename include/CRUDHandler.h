@@ -22,6 +22,7 @@ class CRUDHandler : public RequestHandler {
 public:
     explicit CRUDHandler(const std::string& data_root, const std::string& api_prefix, std::shared_ptr<IFileSystem> fs, size_t max_payload_size = 1024 * 1024);
     std::unique_ptr<http::response<http::string_body>> handle_request(const http::request<http::string_body>& request) override;
+    std::string name() const override { return "CRUDHandler"; }
 
     static std::unique_ptr<RequestHandler> create_handler(const HandlerArguments& args);
 

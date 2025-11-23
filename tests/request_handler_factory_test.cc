@@ -30,6 +30,8 @@ public:
         return res;
     }
 
+    std::string name() const override { return "TestHandler"; }
+
     static std::unique_ptr<RequestHandler> create_handler(const HandlerArguments& args) {
         auto it = args.find("marker");
         if (it == args.end()) {
