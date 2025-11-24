@@ -13,6 +13,8 @@
 #include <boost/asio.hpp>
 #include <fstream>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "config_parser.h"
 #include "Dispatcher.h"
@@ -104,7 +106,33 @@ int main(int argc, char* argv[])
     BOOST_LOG_TRIVIAL(info) << "Starting server on port " << port;
     server s(io_service, port, dispatcher);
 
-    io_service.run();
+    // Create thread pool for concurrent request handling
+    unsigned int num_threads = std::max(2u, std::thread::hardware_concurrency());
+    BOOST_LOG_TRIVIAL(info) << "Creating thread pool with " << num_threads << " threads";
+    
+    std::vector<std::thread> thread_pool;
+    
+    // Launch worker threads
+    for (unsigned int i = 0; i < num_threads; ++i) {
+      thread_pool.emplace_back([&io_service, i]() {
+        BOOST_LOG_TRIVIAL(info) << "Thread " << i << " started";
+        try {
+          io_service.run();
+        } catch (std::exception& e) {
+          BOOST_LOG_TRIVIAL(error) << "Thread " << i << " caught exception: " << e.what();
+        }
+        BOOST_LOG_TRIVIAL(info) << "Thread " << i << " finished";
+      });
+    }
+    
+    // Wait for all threads to complete
+    for (auto& thread : thread_pool) {
+      if (thread.joinable()) {
+        thread.join();
+      }
+    }
+    
+    BOOST_LOG_TRIVIAL(info) << "All threads completed";
   }
   
   catch (std::exception &e)
