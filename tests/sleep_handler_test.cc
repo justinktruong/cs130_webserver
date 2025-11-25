@@ -18,15 +18,14 @@ protected:
     }
 };
 
-// Test 1: Handler creation with default sleep (5 seconds)
-// Covers: Constructor lines 12-19, create_handler lines 54-56
+// Test 1: Handler creation with missing arguments
+// Covers: create_handler lines 70-71
 TEST_F(SleepHandlerTest, DefaultSleepDuration) {
     HandlerArguments args;  // No sleep_seconds specified
     
     auto handler = SleepHandler::create_handler(args);
     
-    ASSERT_NE(handler, nullptr);
-    EXPECT_EQ(handler->name(), "SleepHandler");
+    EXPECT_EQ(handler, nullptr);
 }
 
 // Test 2: Handler creation with custom sleep duration
@@ -100,4 +99,34 @@ TEST_F(SleepHandlerTest, MultipleRequests) {
     // Second request - handler should still work
     auto response2 = handler->handle_request(req);
     EXPECT_EQ(response2->result(), http::status::ok);
+}
+
+// Test 6: Config file has negative seconds
+// Covers: Ensures create_handler returns nullptr
+TEST_F(SleepHandlerTest, NegativeSeconds) {
+    HandlerArguments args;
+    args["sleep_seconds"] = "-1";
+    
+    auto handler = SleepHandler::create_handler(args);
+    EXPECT_EQ(handler, nullptr);
+}
+
+// Test 7: Config file has non-integer seconds
+// Covers: Ensures create_handler returns nullptr
+TEST_F(SleepHandlerTest, NonIntSeconds) {
+    HandlerArguments args;
+    args["sleep_seconds"] = "foo bar";
+    
+    auto handler = SleepHandler::create_handler(args);
+    EXPECT_EQ(handler, nullptr);
+}
+
+// Test 8: Config file has out of range seconds
+// Covers: Ensures create_handler returns nullptr
+TEST_F(SleepHandlerTest, OutOfRangeSeconds) {
+    HandlerArguments args;
+    args["sleep_seconds"] = "999999999999999999";
+    
+    auto handler = SleepHandler::create_handler(args);
+    EXPECT_EQ(handler, nullptr);
 }

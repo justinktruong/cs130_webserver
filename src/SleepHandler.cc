@@ -9,9 +9,7 @@
 using HandlerArguments = std::map<std::string, std::string>;
 namespace http = boost::beast::http;
 
-SleepHandler::SleepHandler(const HandlerArguments& args) 
-    : sleep_seconds_(5)  // default
-{
+SleepHandler::SleepHandler(const HandlerArguments& args) {
     auto it = args.find("sleep_seconds");
     if (it != args.end()) {
         sleep_seconds_ = std::stoi(it->second);
@@ -52,6 +50,27 @@ SleepHandler::handle_request(const http::request<http::string_body>& request)
 }
 
 std::unique_ptr<RequestHandler> SleepHandler::create_handler(const HandlerArguments& args) {
+    auto sleep_it = args.find("sleep_seconds");
+    if (sleep_it != args.end()) {
+        try {
+            int sleep_val = std::stoi(sleep_it->second);
+            if (sleep_val <= 0) {
+                BOOST_LOG_TRIVIAL(warning) << "Failed to build SleepHandler. sleep_seconds must be a positive integer, got: " << sleep_it->second;
+                return nullptr;
+            }
+        } catch (const std::invalid_argument&) {
+            BOOST_LOG_TRIVIAL(warning) << "Failed to build SleepHandler. sleep_seconds must be a valid integer, got: " << sleep_it->second;
+            return nullptr;
+        } catch (const std::out_of_range&) {
+            BOOST_LOG_TRIVIAL(warning) << "Failed to build SleepHandler. sleep_seconds value out of range: " << sleep_it->second;
+            return nullptr;
+        }
+    }
+    else {
+        BOOST_LOG_TRIVIAL(warning) << "Failed to build SleepHandler. Missing sleep_seconds argument.";
+        return nullptr;
+    }
+
     BOOST_LOG_TRIVIAL(info) << "FACTORY: Created SleepHandler";
     return std::make_unique<SleepHandler>(args);
 }

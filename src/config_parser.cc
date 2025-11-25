@@ -373,23 +373,6 @@ HandlerArguments NginxConfig::getHandlerArguments() const {
 
   std::string handler_type = handler_config["handler"];
   
-  // Validate SleepHandler configuration
-  if (handler_type == "SleepHandler") {
-    auto sleep_it = handler_config.find("sleep_seconds");
-    if (sleep_it != handler_config.end()) {
-      try {
-        int sleep_val = std::stoi(sleep_it->second);
-        if (sleep_val <= 0) {
-          throw std::runtime_error("SleepHandler: sleep_seconds must be a positive integer, got: " + sleep_it->second);
-        }
-      } catch (const std::invalid_argument&) {
-        throw std::runtime_error("SleepHandler: sleep_seconds must be a valid integer, got: " + sleep_it->second);
-      } catch (const std::out_of_range&) {
-        throw std::runtime_error("SleepHandler: sleep_seconds value out of range: " + sleep_it->second);
-      }
-    }
-    // If sleep_seconds is not specified, that's okay - SleepHandler will use default
-  }
 
   return handler_config;
 }
