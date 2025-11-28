@@ -32,4 +32,11 @@ server {
         handler CRUDHandler;
         data_path ./mnt/storage/crud;
     }
+
+    location /markdown {
+        handler MarkdownHandler;
+        root ./markdown_files;
+        default_file read_me.md; 
+    }
+
 }
