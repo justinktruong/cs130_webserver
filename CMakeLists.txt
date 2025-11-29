@@ -47,16 +47,17 @@ add_library(request_handler_factory src/RequestHandlerFactory.cc)
 add_library(crud_handler src/CRUDHandler.cc)
 add_library(health_handler src/HealthHandler.cc)
 add_library(sleep_handler src/SleepHandler.cc)
+add_library(markdown_handler src/MarkdownHandler.cc)
 
 # Update executable name, srcs, and deps
 add_executable(webserver src/server_main.cc)
-target_link_libraries(webserver server session config_parser dispatcher echo_handler static_handler default_handler request_handler_factory crud_handler health_handler sleep_handler logger
+target_link_libraries(webserver server session config_parser dispatcher echo_handler static_handler default_handler request_handler_factory crud_handler health_handler sleep_handler markdown_handler logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
-target_link_libraries(session dispatcher echo_handler static_handler default_handler sleep_handler logger
+target_link_libraries(session dispatcher echo_handler static_handler default_handler sleep_handler markdown_handler logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 target_link_libraries(server dispatcher session logger 
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
-target_link_libraries(dispatcher echo_handler static_handler default_handler request_handler_factory crud_handler sleep_handler config_parser logger
+target_link_libraries(dispatcher echo_handler static_handler default_handler request_handler_factory crud_handler sleep_handler markdown_handler config_parser logger
     Boost::system Boost::log_setup Boost::log Boost::regex Boost::date_time)
 
 # Update test executable name, srcs, and deps

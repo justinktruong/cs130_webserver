@@ -28,6 +28,7 @@
 #include "CRUDHandler.h"
 #include "HealthHandler.h"
 #include "SleepHandler.h"
+#include "MarkdownHandler.h"
 
 using boost::asio::ip::tcp;
 
@@ -96,6 +97,7 @@ int main(int argc, char* argv[])
     factory.register_factory("CRUDHandler", &CRUDHandler::create_handler);
     factory.register_factory("HealthHandler", &HealthHandler::create_handler);
     factory.register_factory("SleepHandler", &SleepHandler::create_handler);
+    factory.register_factory("MarkdownHandler", &MarkdownHandler::create_handler);
 
     // Create Dispatcher
 
