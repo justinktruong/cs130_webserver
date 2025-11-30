@@ -84,6 +84,8 @@ add_executable(health_handler_test tests/health_handler_test.cc)
 target_link_libraries(health_handler_test health_handler gtest_main logger Boost::log_setup Boost::log)
 add_executable(sleep_handler_test tests/sleep_handler_test.cc)
 target_link_libraries(sleep_handler_test sleep_handler gtest_main logger Boost::log_setup Boost::log)
+add_executable(markdown_handler_test tests/markdown_handler_test.cc)
+target_link_libraries(markdown_handler_test markdown_handler gtest_main logger Boost::log_setup Boost::log)
 
 # Update with test binary
 gtest_discover_tests(config_parser_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
@@ -97,6 +99,8 @@ gtest_discover_tests(request_handler_factory_test WORKING_DIRECTORY ${CMAKE_CURR
 gtest_discover_tests(crud_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(health_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
 gtest_discover_tests(sleep_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+gtest_discover_tests(markdown_handler_test WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}/tests)
+
 
 add_test(
     NAME integration_test
@@ -132,5 +136,7 @@ configure_file(
 
 # Update with target/test targets
 include(cmake/CodeCoverageReportConfig.cmake)
-generate_coverage_report(TARGETS webserver config_parser server session echo_handler dispatcher static_handler default_handler request_handler_factory crud_handler health_handler sleep_handler
-                        TESTS config_parser_test server_test session_test echo_handler_test dispatcher_test static_handler_test default_handler_test request_handler_factory_test crud_handler_test health_handler_test sleep_handler_test)
+generate_coverage_report(
+    TARGETS webserver config_parser server session echo_handler dispatcher static_handler default_handler request_handler_factory crud_handler health_handler sleep_handler markdown_handler
+    TESTS config_parser_test server_test session_test echo_handler_test dispatcher_test static_handler_test default_handler_test request_handler_factory_test crud_handler_test health_handler_test sleep_handler_test markdown_handler_test
+)
