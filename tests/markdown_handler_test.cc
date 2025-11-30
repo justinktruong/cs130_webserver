@@ -68,3 +68,118 @@ TEST_F(MarkdownHandlerFixture, TrimsWhitespace) {
     EXPECT_NE(html.find("<p>Paragraph with spaces</p>"), std::string::npos);
     EXPECT_EQ(title, "Heading with spaces");
 }
+
+// Test fenced code blocks
+TEST_F(MarkdownHandlerFixture, FencedCodeBlocks) {
+    std::string markdown = "```\nint main() {}\n```";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<pre><code>"), std::string::npos);
+    EXPECT_NE(html.find("int main() {}"), std::string::npos);
+    EXPECT_NE(html.find("</code></pre>"), std::string::npos);
+}
+
+// Test inline code
+TEST_F(MarkdownHandlerFixture, InlineCode) {
+    std::string markdown = "This is `inline code` example";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<code>inline code</code>"), std::string::npos);
+}
+
+// Test bold and italic formatting
+TEST_F(MarkdownHandlerFixture, BoldAndItalic) {
+    std::string markdown = "This is **bold** and *italic* text";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<strong>bold</strong>"), std::string::npos);
+    EXPECT_NE(html.find("<em>italic</em>"), std::string::npos);
+}
+
+// Test links
+TEST_F(MarkdownHandlerFixture, Links) {
+    std::string markdown = "Visit [OpenAI](https://openai.com)";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<a href=\"https://openai.com\">OpenAI</a>"), std::string::npos);
+}
+
+// Test unordered and ordered lists
+TEST_F(MarkdownHandlerFixture, Lists) {
+    std::string markdown = "- Item 1\n- Item 2\n1. First\n2. Second";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<ul>"), std::string::npos);
+    EXPECT_NE(html.find("<li>Item 1</li>"), std::string::npos);
+    EXPECT_NE(html.find("<li>Item 2</li>"), std::string::npos);
+    EXPECT_NE(html.find("</ul>"), std::string::npos);
+    EXPECT_NE(html.find("<ol>"), std::string::npos);
+    EXPECT_NE(html.find("<li>First</li>"), std::string::npos);
+    EXPECT_NE(html.find("<li>Second</li>"), std::string::npos);
+    EXPECT_NE(html.find("</ol>"), std::string::npos);
+}
+
+// Test single-character unordered list markers
+TEST_F(MarkdownHandlerFixture, SingleCharUnorderedList) {
+    std::string markdown = "-\n*";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<p>-</p>"), std::string::npos);
+    EXPECT_NE(html.find("<p>*</p>"), std::string::npos);
+}
+
+// Test malformed heading like "#."
+TEST_F(MarkdownHandlerFixture, MalformedHeading) {
+    std::string markdown = "#.";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<p>#.</p>"), std::string::npos);
+    EXPECT_EQ(title, "Documentation"); // Should not set title
+}
+
+// Test inline formatting inside code blocks is ignored
+TEST_F(MarkdownHandlerFixture, InlineFormattingInCodeIgnored) {
+    std::string markdown = "`code **bold** *italic* [link](url)`";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<code>code **bold** *italic* [link](url)</code>"), std::string::npos);
+    EXPECT_EQ(html.find("<strong>"), std::string::npos);
+    EXPECT_EQ(html.find("<em>"), std::string::npos);
+    EXPECT_EQ(html.find("<a href="), std::string::npos);
+}
+
+// Test inline formatting outside code works
+TEST_F(MarkdownHandlerFixture, InlineFormattingOutsideCode) {
+    std::string markdown = "Text with `inline code` and **bold** and *italic*";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<code>inline code</code>"), std::string::npos);
+    EXPECT_NE(html.find("<strong>bold</strong>"), std::string::npos);
+    EXPECT_NE(html.find("<em>italic</em>"), std::string::npos);
+}
+
+// Test links inside code are not processed
+TEST_F(MarkdownHandlerFixture, LinkInsideCodeIgnored) {
+    std::string markdown = "`[OpenAI](https://openai.com)` outside [OpenAI](https://openai.com)";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<code>[OpenAI](https://openai.com)</code>"), std::string::npos);
+    EXPECT_NE(html.find("<a href=\"https://openai.com\">OpenAI</a>"), std::string::npos);
+}
+
+// Test consecutive fenced code blocks
+TEST_F(MarkdownHandlerFixture, ConsecutiveFencedCodeBlocks) {
+    std::string markdown = "```\ncode1\n```\n```\ncode2\n```";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<pre><code>\ncode1\n</code></pre>"), std::string::npos);
+    EXPECT_NE(html.find("<pre><code>\ncode2\n</code></pre>"), std::string::npos);
+}
+
+// Test empty code block
+TEST_F(MarkdownHandlerFixture, EmptyFencedCodeBlock) {
+    std::string markdown = "``` \n```";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<pre><code>\n</code></pre>"), std::string::npos);
+}
