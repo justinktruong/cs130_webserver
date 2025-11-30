@@ -255,10 +255,10 @@ std::string MarkdownHandler::wrap_in_template(const std::string& html_body,
         </style>
     </head>
     <body>
-        <h1>)" << title << R"(</h1>
     )";
-        
+        // Insert markdown-generated HTML
         html << html_body;
+
         html << R"(
     </body>
     </html>
