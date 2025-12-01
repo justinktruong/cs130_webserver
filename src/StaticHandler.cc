@@ -7,9 +7,11 @@
 #include <iostream>
 #include <map>
 #include <string>
+#include <filesystem>
 
 using HandlerArguments = std::map<std::string, std::string>;
 namespace http = boost::beast::http;
+namespace fs = std::filesystem;
 
 StaticHandler::StaticHandler(const std::string &path, const std::string &root_dir)
     : path_(path), root_dir_(root_dir)
@@ -62,14 +64,59 @@ StaticHandler::handle_request(const http::request<http::string_body> &request)
     // Construct full filesystem path
     std::string file_path = root_dir_ + url_path;
 
-    // Load file
-    std::string file_content;
-    if (!read_file(file_path, file_content)) {
+    // Check if file exists and is accessible
+    std::error_code ec;
+    
+    // Check if file exists
+    if (!fs::exists(file_path, ec)) {
+        if (ec) {
+            // Error checking file existence (I/O error)
+            response->result(http::status::internal_server_error);
+            response->set(http::field::content_type, "text/plain");
+            response->body() = "500 Internal Server Error: Failed to access file";
+            response->prepare_payload();
+            BOOST_LOG_TRIVIAL(error) << "STATIC_HANDLER: I/O error accessing -> '" << file_path << "': " << ec.message();
+            return response;
+        }
+        // File doesn't exist
         response->result(http::status::not_found);
         response->set(http::field::content_type, "text/plain");
         response->body() = "404 Not Found";
         response->prepare_payload();
         BOOST_LOG_TRIVIAL(warning) << "STATIC_HANDLER: File not found -> '" << file_path << "'";
+        return response;
+    }
+    
+    // Check if we have read permissions
+    auto perms = fs::status(file_path, ec).permissions();
+    if (ec) {
+        // Error getting file status
+        response->result(http::status::internal_server_error);
+        response->set(http::field::content_type, "text/plain");
+        response->body() = "500 Internal Server Error: Failed to access file";
+        response->prepare_payload();
+        BOOST_LOG_TRIVIAL(error) << "STATIC_HANDLER: I/O error getting file status -> '" << file_path << "': " << ec.message();
+        return response;
+    }
+    
+    // Check if file is readable (owner_read, group_read, or others_read)
+    if ((perms & (fs::perms::owner_read | fs::perms::group_read | fs::perms::others_read)) == fs::perms::none) {
+        response->result(http::status::forbidden);
+        response->set(http::field::content_type, "text/plain");
+        response->body() = "403 Forbidden: Permission denied";
+        response->prepare_payload();
+        BOOST_LOG_TRIVIAL(error) << "STATIC_HANDLER: Permission denied -> '" << file_path << "'";
+        return response;
+    }
+
+    std::string file_content;
+    if (!read_file(file_path, file_content)) {
+        // Read failed (I/O error during read)
+        response->result(http::status::internal_server_error);
+        response->set(http::field::content_type, "text/plain");
+        response->body() = "500 Internal Server Error: Failed to read file";
+        response->prepare_payload();
+        BOOST_LOG_TRIVIAL(error) << "STATIC_HANDLER: I/O error reading -> '" << file_path << "'";
         return response;
     }
 
