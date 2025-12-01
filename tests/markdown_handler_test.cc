@@ -183,3 +183,70 @@ TEST_F(MarkdownHandlerFixture, EmptyFencedCodeBlock) {
 
     EXPECT_NE(html.find("<pre><code>\n</code></pre>"), std::string::npos);
 }
+
+// Test nested unordered lists
+TEST_F(MarkdownHandlerFixture, NestedUnorderedLists) {
+    std::string markdown = "- Item 1\n  - Subitem 1.1\n  - Subitem 1.2\n- Item 2";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<ul>"), std::string::npos);
+    EXPECT_NE(html.find("<li>Item 1"), std::string::npos);
+    EXPECT_NE(html.find("<ul>"), html.find("<li>Item 1")); // sublist inside first item
+    EXPECT_NE(html.find("<li>Subitem 1.1</li>"), std::string::npos);
+    EXPECT_NE(html.find("<li>Subitem 1.2</li>"), std::string::npos);
+    EXPECT_NE(html.find("<li>Item 2</li>"), std::string::npos);
+    EXPECT_NE(html.find("</ul>"), std::string::npos);
+}
+
+// Test nested ordered lists
+TEST_F(MarkdownHandlerFixture, NestedOrderedLists) {
+    // Valid Markdown nested ordered lists
+    std::string markdown =
+        "1. First\n"
+        "   1. First sub\n"
+        "   2. Second sub\n"
+        "2. Second";
+
+    // Convert Markdown to HTML
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    // --- Print HTML to see what's generated ---
+    std::cout << "Generated HTML:\n" << html << std::endl;
+
+    // --- Basic checks ---
+
+    // Outer <ol> exists
+    EXPECT_NE(html.find("<ol>"), std::string::npos);
+
+    // First main item exists (numbers not included in <li>)
+    EXPECT_NE(html.find("<li>First"), std::string::npos);
+
+    // Ensure a nested <ol> appears AFTER the first <li>
+    size_t first_li_pos = html.find("<li>First");
+    size_t nested_ol_pos = html.find("<ol>", first_li_pos + 1);
+    EXPECT_NE(nested_ol_pos, std::string::npos);
+
+    // Nested subitems exist
+    EXPECT_NE(html.find("<li>First sub</li>"), std::string::npos);
+    EXPECT_NE(html.find("<li>Second sub</li>"), std::string::npos);
+
+    // Second main item exists
+    EXPECT_NE(html.find("<li>Second</li>"), std::string::npos);
+
+    // Closing </ol> exists somewhere
+    EXPECT_NE(html.find("</ol>"), std::string::npos);
+}
+
+// Test mixed nested lists
+TEST_F(MarkdownHandlerFixture, MixedNestedLists) {
+    std::string markdown = "- Item 1\n  1. Subitem 1.1\n  2. Subitem 1.2\n- Item 2";
+    auto [html, title] = handler.markdown_to_html(markdown);
+
+    EXPECT_NE(html.find("<ul>"), std::string::npos);
+    EXPECT_NE(html.find("<li>Item 1</li>"), std::string::npos);
+    EXPECT_NE(html.find("<ol>"), std::string::npos); // nested ordered list
+    EXPECT_NE(html.find("<li>Subitem 1.1</li>"), std::string::npos);
+    EXPECT_NE(html.find("<li>Subitem 1.2</li>"), std::string::npos);
+    EXPECT_NE(html.find("<li>Item 2</li>"), std::string::npos);
+    EXPECT_NE(html.find("</ul>"), std::string::npos);
+}
