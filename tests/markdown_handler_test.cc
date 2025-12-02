@@ -1,10 +1,39 @@
 #include <gtest/gtest.h>
 #include "MarkdownHandler.h"
+#include <filesystem>
+#include <fstream>
+#include <memory>
+
+namespace fs = std::filesystem;
+namespace http = boost::beast::http;
+
+// ---------- Helper functions ----------
+
+// Create a GET request
+static http::request<http::string_body> make_get(const std::string &target)
+{
+    http::request<http::string_body> req;
+    req.method(http::verb::get);
+    req.target(target);
+    req.version(11);
+    req.set(http::field::host, "localhost");
+    req.prepare_payload();
+    return req;
+}
+
+// Create a temporary file with content
+static void write_file(const fs::path &path, const std::string &content)
+{
+    fs::create_directories(path.parent_path());
+    std::ofstream ofs(path);
+    ofs << content;
+}
 
 // Subclass to expose private markdown_to_html for testing. Referenced session tests
 class TestableMarkdownHandler : public MarkdownHandler {
 public:
     using MarkdownHandler::markdown_to_html;
+    using MarkdownHandler::wrap_in_template;
 
     TestableMarkdownHandler() : MarkdownHandler("", "", "") {}
 };
@@ -249,4 +278,124 @@ TEST_F(MarkdownHandlerFixture, MixedNestedLists) {
     EXPECT_NE(html.find("<li>Subitem 1.2</li>"), std::string::npos);
     EXPECT_NE(html.find("<li>Item 2</li>"), std::string::npos);
     EXPECT_NE(html.find("</ul>"), std::string::npos);
+}
+
+// ---------- Tests for wrap_in_template ----------
+
+TEST_F(MarkdownHandlerFixture, WrapSimpleBody)
+{
+    std::string body = "<p>Hello</p>";
+    std::string title = "Test Title";
+    std::string html = handler.wrap_in_template(body, title);
+
+    EXPECT_NE(html.find("<html"), std::string::npos);
+    EXPECT_NE(html.find("<title>Test Title</title>"), std::string::npos);
+    EXPECT_NE(html.find(body), std::string::npos);
+}
+
+TEST_F(MarkdownHandlerFixture, EmptyBodyAndTitle)
+{
+    std::string html = handler.wrap_in_template("", "");
+    EXPECT_NE(html.find("<html"), std::string::npos);
+    EXPECT_NE(html.find("<title></title>"), std::string::npos);
+}
+
+// ---------- Tests for create_handler ----------
+
+TEST(MarkdownHandlerFactoryTest, ValidArgsCreateHandler)
+{
+    fs::path tmp_root = fs::temp_directory_path() / "md_test_root";
+    fs::create_directories(tmp_root);
+
+    std::map<std::string, std::string> args = {
+        {"location", "/docs"},
+        {"root", tmp_root.string()},
+        {"default_file", "index.md"}};
+    auto handler = MarkdownHandler::create_handler(args);
+    ASSERT_NE(handler, nullptr);
+    EXPECT_EQ(handler->name(), "MarkdownHandler");
+}
+
+TEST(MarkdownHandlerFactoryTest, MissingRootReturnsNullptr)
+{
+    std::map<std::string, std::string> args = {
+        {"location", "/docs"},
+        {"default_file", "index.md"}};
+    auto handler = MarkdownHandler::create_handler(args);
+    EXPECT_EQ(handler, nullptr);
+}
+
+// ---------- Tests for handle_request ----------
+
+class MarkdownHandlerRequestTest : public ::testing::Test
+{
+protected:
+    fs::path tmp_root;
+    std::unique_ptr<MarkdownHandler> handler;
+
+    void SetUp() override
+    {
+        tmp_root = fs::temp_directory_path() / "md_request_test";
+        fs::create_directories(tmp_root);
+
+        handler = std::make_unique<MarkdownHandler>("", tmp_root.string(), "index.md");
+    }
+
+    void TearDown() override
+    {
+        fs::remove_all(tmp_root);
+    }
+};
+
+TEST_F(MarkdownHandlerRequestTest, HandleRequestExistingFile)
+{
+    fs::path file_path = tmp_root / "hello.md";
+    write_file(file_path, "# Hello");
+
+    auto req = make_get("/hello.md");
+    auto resp = handler->handle_request(req);
+
+    EXPECT_EQ(resp->result(), http::status::ok);
+    EXPECT_EQ((*resp)[http::field::content_type], "text/html");
+    EXPECT_NE(resp->body().find("<html"), std::string::npos);
+    EXPECT_NE(resp->body().find("Hello"), std::string::npos);
+}
+
+TEST_F(MarkdownHandlerRequestTest, HandleRequestDirectoryUsesDefaultFile)
+{
+    fs::path index_file = tmp_root / "index.md";
+    write_file(index_file, "# Index Page");
+
+    auto req = make_get("/");
+    auto resp = handler->handle_request(req);
+
+    EXPECT_EQ(resp->result(), http::status::ok);
+    EXPECT_NE(resp->body().find("Index Page"), std::string::npos);
+}
+
+TEST_F(MarkdownHandlerRequestTest, HandleRequestFileNotFound)
+{
+    auto req = make_get("/missing.md");
+    auto resp = handler->handle_request(req);
+
+    EXPECT_EQ(resp->result(), http::status::not_found);
+}
+
+TEST_F(MarkdownHandlerRequestTest, HandleRequestNonMarkdownFile)
+{
+    fs::path file_path = tmp_root / "image.png";
+    write_file(file_path, "binarydata");
+
+    auto req = make_get("/image.png");
+    auto resp = handler->handle_request(req);
+
+    EXPECT_EQ(resp->result(), http::status::unsupported_media_type);
+}
+
+TEST_F(MarkdownHandlerRequestTest, HandleRequestDirectoryTraversalBlocked)
+{
+    auto req = make_get("/../secret.md");
+    auto resp = handler->handle_request(req);
+
+    EXPECT_EQ(resp->result(), http::status::bad_request);
 }

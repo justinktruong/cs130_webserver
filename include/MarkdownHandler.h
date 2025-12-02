@@ -20,13 +20,13 @@ protected:
     // Markdown processing - returns (html_body, title)
     // Protected for testability
     std::pair<std::string, std::string> markdown_to_html(const std::string& markdown) const;
+    std::string wrap_in_template(const std::string &html_body, const std::string &title) const;
 private:
     std::string location_;
     std::string root_dir_;
     std::string default_file_;
     
     bool read_file(const std::string& path, std::string& content) const;
-    std::string wrap_in_template(const std::string& html_body, const std::string& title) const;
 };
 
 #endif // MARKDOWNHANDLER_H

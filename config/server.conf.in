@@ -15,12 +15,12 @@ server {
 
     location /static {
         handler StaticHandler;
-        root ../files/;
+        root ./files;
     }
 
     location /static1 {
         handler StaticHandler;
-        root ../files1/;
+        root ./files1;
     }
 
     location /sleep {
