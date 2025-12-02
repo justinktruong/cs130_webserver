@@ -126,6 +126,12 @@ add_test(
     WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
 )
 
+add_test(
+    NAME markdown_integration_test
+    COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/markdown_integration_test.sh
+    WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR}
+)
+
 # Configure server.conf
 set(PORT 80)
 configure_file(

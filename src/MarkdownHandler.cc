@@ -45,12 +45,19 @@ MarkdownHandler::handle_request(const http::request<http::string_body>& request)
     while (!url_path.empty() && url_path[0] == '/') {
         url_path = url_path.substr(1);
     }
-    
-    // If empty or ends with /, use default file
-    if (url_path.empty() || url_path.back() == '/') {
+
+    // If path ends with a slash and is not the root location, remove it
+    if (url_path.size() > 1 && url_path.back() == '/')
+    {
+        url_path.pop_back();
+    }
+
+    // If empty or ends with /, use default file (This now only handles '/')
+    if (url_path.empty())
+    { // Changed from '|| url_path.back() == '/'
         url_path += default_file_;
     }
-    
+
     // Check if URL has an extension (contains a dot in the filename)
     size_t last_slash = url_path.find_last_of('/');
     size_t last_dot = url_path.find_last_of('.');
