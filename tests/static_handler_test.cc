@@ -4,6 +4,9 @@
 #include <fstream>
 #include <string>
 #include <sys/stat.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 
 namespace http = boost::beast::http;
 
@@ -276,4 +279,99 @@ TEST_F(StaticHandlerTest, EmptyPathAfterStripping) {
     EXPECT_EQ(response->result(), http::status::bad_request);
     EXPECT_EQ((*response)[http::field::content_type], "text/plain");
     EXPECT_EQ(response->body(), "400 Bad Request: Invalid path");
+}
+
+
+// Test: Return 403 for file without read permissions
+TEST_F(StaticHandlerTest, PermissionDenied) {
+    create_test_file("test_static/forbidden.txt", "You shall not pass!");
+    
+    // Remove all read permissions
+    chmod("test_static/forbidden.txt", 0000);
+    
+    StaticHandler handler("", "test_static");
+    auto request = create_request("/forbidden.txt");
+    auto response = handler.handle_request(request);
+
+    EXPECT_EQ(response->result(), http::status::forbidden);
+    EXPECT_EQ((*response)[http::field::content_type], "text/plain");
+    EXPECT_EQ(response->body(), "403 Forbidden: Permission denied");
+    
+    // Restore permissions for cleanup
+    chmod("test_static/forbidden.txt", 0644);
+    remove("test_static/forbidden.txt");
+}
+
+// Test: Return 403 for file with write-only permissions (no read)
+TEST_F(StaticHandlerTest, WriteOnlyFile) {
+    create_test_file("test_static/writeonly.txt", "Write only content");
+    
+    // Set write-only permission (no read)
+    chmod("test_static/writeonly.txt", 0200);
+    
+    StaticHandler handler("", "test_static");
+    auto request = create_request("/writeonly.txt");
+    auto response = handler.handle_request(request);
+
+    EXPECT_EQ(response->result(), http::status::forbidden);
+    EXPECT_EQ((*response)[http::field::content_type], "text/plain");
+    EXPECT_EQ(response->body(), "403 Forbidden: Permission denied");
+    
+    // Restore permissions for cleanup
+    chmod("test_static/writeonly.txt", 0644);
+    remove("test_static/writeonly.txt");
+}
+
+// Test: Successfully serve file with read permissions
+TEST_F(StaticHandlerTest, FileWithReadPermission) {
+    create_test_file("test_static/readable.txt", "Readable content");
+    
+    // Explicitly set read permission
+    chmod("test_static/readable.txt", 0444); // read-only for all
+    
+    StaticHandler handler("", "test_static");
+    auto request = create_request("/readable.txt");
+    auto response = handler.handle_request(request);
+
+    EXPECT_EQ(response->result(), http::status::ok);
+    EXPECT_EQ((*response)[http::field::content_type], "text/plain");
+    EXPECT_EQ(response->body(), "Readable content");
+    
+    chmod("test_static/readable.txt", 0644);
+    remove("test_static/readable.txt");
+}
+
+// Test: 500 Internal Server Error - Socket file
+// Unix domain sockets also cannot be read as regular files
+TEST_F(StaticHandlerTest, ReadSocketFile) {
+    // Create a Unix domain socket
+    const char* socket_path = "test_static/test_socket";
+    int sockfd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (sockfd != -1) {
+        struct sockaddr_un addr;
+        addr.sun_family = AF_UNIX;
+        strncpy(addr.sun_path, socket_path, sizeof(addr.sun_path) - 1);
+        
+        // Bind creates the socket file in the filesystem
+        if (bind(sockfd, (struct sockaddr*)&addr, sizeof(addr)) == 0) {
+            StaticHandler handler("", "test_static");
+            auto request = create_request("/test_socket");
+            auto response = handler.handle_request(request);
+
+            // Socket file exists but cannot be read as regular file
+            // Expected: 500 Internal Server Error
+            EXPECT_EQ(response->result(), http::status::internal_server_error);
+            EXPECT_EQ(response->body(), "500 Internal Server Error: Failed to read file");
+            
+            close(sockfd);
+            unlink(socket_path);
+        } else {
+            close(sockfd);
+            // If bind fails, skip this test
+            GTEST_SKIP() << "Could not create socket file for testing";
+        }
+    } else {
+        // If socket creation fails, skip this test
+        GTEST_SKIP() << "Could not create socket for testing";
+    }
 }

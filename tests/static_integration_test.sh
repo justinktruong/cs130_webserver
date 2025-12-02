@@ -26,6 +26,10 @@ echo "This is a test text file." > "$TMP_STATIC/test.txt"
 echo "fake jpg data" > "$TMP_STATIC/image.jpg"
 echo "fake zip data" > "$TMP_STATIC/archive.zip"
 
+# Create file with no read permissions for 403 test
+echo "Forbidden content" > "$TMP_STATIC/forbidden.txt"
+chmod 000 "$TMP_STATIC/forbidden.txt"
+
 # Create test files for second static location
 echo "Static1 content" > "$TMP_STATIC1/file.txt"
 
@@ -58,6 +62,10 @@ cleanup() {
     echo ""
     echo "Cleaning up..."
     kill $SERVER_PID 2>/dev/null || true
+    
+    # Restore permissions before cleanup
+    chmod 644 "$TMP_STATIC/forbidden.txt" 2>/dev/null || true
+    
     rm -f "$TMP_CONFIG"
     rm -rf "$TMP_STATIC"
     rm -rf "$TMP_STATIC1"
@@ -163,24 +171,27 @@ echo ""
 # Test 5: 404 for non-existent file
 run_test "404 Not Found" 404 "http://localhost:8890/static/nonexistent.html" "404 Not Found"
 
-# Test 6: 500 for bad config file
+# Test 6: 403 for file without read permissions
+run_test "403 Forbidden" 403 "http://localhost:8890/static/forbidden.txt" "403 Forbidden"
+
+# Test 7: 500 for bad config file
 run_test "500 Internal Server Error" 500 "http://localhost:8890/static2" "500 Internal Server Error"
 
 echo ""
 echo "=== Path Handling Tests ==="
 echo ""
 
-# Test 7: Query parameters stripped
+# Test 8: Query parameters stripped
 run_test "Query parameters stripped" 200 "http://localhost:8890/static/test.txt?param=value&other=test" "test text file"
 
-# Test 8: Multiple static locations
+# Test 9: Multiple static locations
 run_test "Second static location" 200 "http://localhost:8890/static1/file.txt" "Static1 content"
 
 echo ""
 echo "=== MIME Type Tests ==="
 echo ""
 
-# Test 9-12: Content-Type headers for 4 file types
+# Test 10-13: Content-Type headers for 4 file types
 check_content_type "HTML Content-Type" "http://localhost:8890/static/index.html" "text/html"
 check_content_type "TXT Content-Type" "http://localhost:8890/static/test.txt" "text/plain"
 check_content_type "JPG Content-Type" "http://localhost:8890/static/image.jpg" "image/jpeg"
