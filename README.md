@@ -1,6 +1,6 @@
 # Component Overview
 
-RequestHandler & Subclasses: Define how specific requests are processed (EchoHandler, StaticHandler, DefaultHandler).
+RequestHandler & Subclasses: Define how specific requests are processed. Currently, we define an EchoHandler, StaticHandler, DefaultHandler (for 404 Not Found responses), CRUDHandler, HealthHandler, SleepHandler, and MarkdownHandler (to render Markdown files (.md) as HTML).
 
 Dispatcher: Determines the correct handler for each URI using prefix matching.
 
@@ -104,29 +104,15 @@ Now the dispatcher can create MyHandler instances when the config specifies it.
 
 3. Update the Server Configuration
 
-In your Nginx-style config file (e.g., server.conf):
+In your Nginx-style config file (e.g., server.conf), add the following code within the server block, replacing the url and handler name:
 
 ```
-# server.conf
-listen 8888;
-
-# Default handler for unmatched requests
-location / {
-    handler DefaultHandler;
-}
-
-# Echo handler example
-location /echo {
-    handler EchoHandler;
-}
-
-# MyHandler example
 location /myhandler {
     handler MyHandler;
 }
 ```
 
-Requests to /my will now be routed to your handler.
+Requests to /myhandler will now be routed to your handler. See the **Configuration Guide** section for more details such as example configurations and other possible arguments.
 
 4. (Optional) Add Tests
 
@@ -147,3 +133,77 @@ TEST_F(RequestHandlerFactoryTest, CreatesMyHandler) {
     EXPECT_EQ(res->body(), "Hello from MyHandler!");
 }
 ```
+
+# Configuration Guide
+
+The server's behavior and routing are controlled by an Nginx-style configuration file. This file defines the listening port and establishes the mapping between incoming URI prefixes and the Request Handlers responsible for processing those requests.
+
+## Core Syntax and Directives
+
+The configuration follows a block structure, starting with the `server` block and containing one or more `location` blocks. Every directive must be terminated with a semicolon (`;`).
+
+The format expected is as below:
+
+```
+server {
+    listen <port>;
+    location <uri_prefix> {
+        handler <HandlerName>;
+        root <path>;
+    }
+}
+```
+
+## Handler-Specific Arguments
+
+Certain handlers require or accept specific arguments within their location block to customize their behavior:
+
+- **StaticHandler** requires `root`.
+- **MarkdownHandler** requires `root` and custom `default_file`.
+- **CRUDHandler** requires custom `data_path`.
+- **SleepHandler** requires custom `sleep_seconds`.
+- **EchoHandler**, **HealthHandler**, and **DefaultHandler** do not require specific arguments.
+
+Here is an example configuration:
+server {
+    listen 80;
+
+    location / { 
+        handler DefaultHandler;
+    }
+
+    location /echo { 
+        handler EchoHandler;
+    }
+
+    location /health {
+        handler HealthHandler;
+    }
+
+    location /static {
+        handler StaticHandler;
+        root ./files;
+    }
+
+    location /static1 {
+        handler StaticHandler;
+        root ./files1;
+    }
+
+    location /sleep {
+        handler SleepHandler;
+        sleep_seconds 5;
+    }
+
+    location /api { 
+        handler CRUDHandler;
+        data_path ./mnt/storage/crud;
+    }
+
+    location /markdown {
+        handler MarkdownHandler;
+        root ./markdown_files;
+        default_file read_me.md; 
+    }
+
+}
