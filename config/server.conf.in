@@ -39,4 +39,10 @@ server {
         default_file read_me.md; 
     }
 
+    location /readme {
+        handler MarkdownHandler;
+        root ./markdown/server_docs;
+        default_file README.md;
+    }
+
 }
