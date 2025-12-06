@@ -158,13 +158,14 @@ server {
 
 Certain handlers require or accept specific arguments within their location block to customize their behavior:
 
-- **StaticHandler** requires `root`.
-- **MarkdownHandler** requires `root` and custom `default_file`.
-- **CRUDHandler** requires custom `data_path`.
-- **SleepHandler** requires custom `sleep_seconds`.
-- **EchoHandler**, **HealthHandler**, and **DefaultHandler** do not require specific arguments.
+- StaticHandler requires root.
+- MarkdownHandler requires root and custom default_file.
+- CRUDHandler requires custom data_path.
+- SleepHandler requires custom sleep_seconds.
+- EchoHandler, HealthHandler, and DefaultHandler do not require specific arguments.
 
 Here is an example configuration:
+```
 server {
     listen 80;
 
@@ -207,3 +208,4 @@ server {
     }
 
 }
+```
