@@ -35,7 +35,7 @@ server {
 
     location /markdown {
         handler MarkdownHandler;
-        root ./markdown_files;
+        root ./markdown;
         default_file read_me.md; 
     }
 
